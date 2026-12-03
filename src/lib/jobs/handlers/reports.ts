@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { sendMail } from "@/lib/email";
+import { appUrl } from "@/lib/email/links";
+import { sendTemplate } from "@/lib/email/send";
 import { buildAccountZip, ExportTooLarge } from "@/lib/export/account-zip";
 import { logger } from "@/lib/logger";
 import {
@@ -35,9 +36,6 @@ export async function summaryNightlyJob(): Promise<void> {
   logger.info({ job: "report-summary-nightly", days }, "report days rebuilt");
 }
 
-const appUrl = () =>
-  (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
-
 /**
  * Tells every owner that an export was requested, so a stolen login cannot do it quietly. Says
  * nothing about who asked and never carries data or a link to the file. A failed email does not
@@ -48,16 +46,14 @@ async function tellOwners(id: string): Promise<void> {
   if (!info) return;
   const when = new Date(info.requested_at).toISOString().replace("T", " ").slice(0, 16);
   for (const to of info.emails) {
-    const r = await sendMail({
-      from: process.env.ALERT_FROM,
+    const r = await sendTemplate({
       to,
-      subject: `[Tillflow] A full data export was requested for ${info.org_name}`,
-      text: [
-        `An owner asked to download all the data held for ${info.org_name} (requested ${when} UTC).`,
-        "",
-        "The person who asked gets an email when it is ready. The file is never sent by email.",
-        `If this was not you or another owner, change your password now and contact support: ${appUrl()}/o/${info.org_id}/settings`,
-      ].join("\n"),
+      template: "exportRequested",
+      props: {
+        businessName: info.org_name,
+        requestedAt: `${when} UTC`,
+        settingsUrl: `${appUrl()}/o/${info.org_id}/settings`,
+      },
     });
     if (r === "failed") logger.warn({ job: "account-export" }, "owner notice email failed");
   }
@@ -95,17 +91,15 @@ export async function accountExportJob(id: string): Promise<void> {
   const mail = await accountExportMailData(id);
   if (!mail?.email) return;
   const mb = (mail.size_bytes / 1_048_576).toFixed(1);
-  const r = await sendMail({
-    from: process.env.ALERT_FROM,
+  const r = await sendTemplate({
     to: mail.email,
-    subject: `[Tillflow] Your data export for ${mail.org_name} is ready`,
-    text: [
-      `The export of all the data held for ${mail.org_name} is ready (${mb} MB).`,
-      "",
-      `Sign in as an owner and download it here: ${appUrl()}/o/${mail.org_id}/settings/export`,
-      "",
-      `The file is kept for 7 days. It holds your customers' details: keep it safe.`,
-    ].join("\n"),
+    template: "exportReady",
+    props: {
+      businessName: mail.org_name,
+      sizeMb: mb,
+      days: 7,
+      downloadUrl: `${appUrl()}/o/${mail.org_id}/settings/export`,
+    },
   });
   // The file is ready either way; the owner can find it in Settings if the email fails.
   if (r === "failed") logger.warn({ job: "account-export" }, "export email failed");

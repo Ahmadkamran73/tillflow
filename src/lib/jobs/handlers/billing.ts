@@ -11,7 +11,11 @@ import {
 import { addDays, dublinDate, dunningState } from "@/lib/billing/period";
 import { getBillingProvider, type Period } from "@/lib/billing/provider";
 import { nextPeriod } from "@/lib/billing/schedule";
-import { sendMail, type MailResult } from "@/lib/email";
+import type { MailResult } from "@/lib/email";
+import { billingPage } from "@/lib/email/links";
+import { sendTemplate } from "@/lib/email/send";
+import type { PayDetails } from "@/lib/email/templates/billing";
+import type { PropsOf, TemplateName } from "@/lib/email/templates";
 import { logger } from "@/lib/logger";
 import { formatCents } from "@/lib/money";
 import {
@@ -61,12 +65,10 @@ const context = z.object({
   legal_name: z.string().nullable(),
   vat_number: z.string().nullable(),
   emails: z.array(z.string()),
+  // Set when a payment or unpause reopened a paused business (migration 0059).
+  resumed_on: z.string().nullable().optional(),
 });
 type Context = z.infer<typeof context>;
-
-const appUrl = () =>
-  (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
-const billingPage = (orgId: string) => `${appUrl()}/o/${orgId}/billing`;
 
 function configOrStop(job: string): BillingConfig | null {
   const r = loadBillingConfig();
@@ -76,17 +78,18 @@ function configOrStop(job: string): BillingConfig | null {
   return null;
 }
 
-const read = async (invoiceId: string): Promise<Context | null> => {
+export type InvoiceContext = Context;
+export const read = async (invoiceId: string): Promise<Context | null> => {
   const raw = await billingInvoiceContext(invoiceId);
   return raw ? context.parse(raw) : null;
 };
 
 /** Sends to every owner; true if at least one address got it (so a bounce does not resend to the rest). */
-async function mailOwners(
+async function mailOwners<N extends TemplateName>(
   d: Context,
-  subject: string,
-  text: string,
-  attachments?: Parameters<typeof sendMail>[0]["attachments"],
+  template: N,
+  props: PropsOf<N>,
+  attachments?: { filename: string; content: Buffer; contentType: string }[],
 ): Promise<boolean> {
   if (d.emails.length === 0) {
     logger.warn({ job: "billing", invoice: d.invoice.id }, "no owner address to email");
@@ -94,95 +97,40 @@ async function mailOwners(
   }
   let sent = 0;
   for (const to of d.emails) {
-    const r: MailResult = await sendMail({
-      from: process.env.ALERT_FROM,
-      to,
-      subject,
-      text,
-      attachments,
-    });
+    const r: MailResult = await sendTemplate({ to, template, props, attachments });
     if (r === "sent") sent++;
   }
   return sent > 0;
 }
 
-function payLines(d: Context, config: BillingConfig): string[] {
-  return [
-    `Amount: ${formatCents(d.invoice.total_cents)} (includes VAT)`,
-    `Pay by bank transfer to ${config.accountName}`,
-    `IBAN: ${config.iban}`,
-    `BIC: ${config.bic}`,
-    `Payment reference: ${d.invoice.payment_reference}  (please quote it exactly)`,
-  ];
-}
-
-export function invoiceEmailText(
-  d: Context,
-  config: BillingConfig,
-): { subject: string; text: string } {
-  const no = invoiceNumber(d.invoice.invoice_no);
+/** The values every billing email shows, formatted here so the templates stay free of logic. */
+export function payDetails(d: Context, config: BillingConfig): PayDetails {
   return {
-    subject: `[Tillflow] Invoice ${no} · ${formatCents(d.invoice.total_cents)} due ${irishDate(d.invoice.due_on)}`,
-    text: [
-      `Hello,`,
-      ``,
-      `Your Tillflow POS invoice for ${d.org_name} is attached (${no}).`,
-      ``,
-      ...payLines(d, config),
-      `Due: ${irishDate(d.invoice.due_on)}`,
-      ``,
-      `You can see your invoices and our bank details any time at ${billingPage(d.invoice.org_id)}.`,
-      ``,
-      `If you have already paid, thank you: we match payments by hand and your account will update soon.`,
-    ].join("\n"),
+    businessName: d.org_name,
+    invoiceNo: invoiceNumber(d.invoice.invoice_no),
+    amount: formatCents(d.invoice.total_cents),
+    dueOn: irishDate(d.invoice.due_on),
+    accountName: config.accountName,
+    iban: config.iban,
+    bic: config.bic,
+    paymentReference: d.invoice.payment_reference,
+    billingUrl: billingPage(d.invoice.org_id),
   };
 }
 
-export function reminderEmailText(
-  d: Context,
-  config: BillingConfig,
-  n: 1 | 2,
-): { subject: string; text: string } {
-  const no = invoiceNumber(d.invoice.invoice_no);
+export function reminderProps(d: Context, config: BillingConfig, n: 1 | 2) {
   // The account is paused early on the day AFTER the last grace day, so "by the end of" the last one.
   const pauseOn = irishDate(addDays(d.invoice.due_on, config.graceDays));
-  return {
-    subject:
-      n === 1
-        ? `[Tillflow] Reminder: invoice ${no} is due`
-        : `[Tillflow] Second reminder: invoice ${no} is overdue`,
-    text: [
-      `Hello,`,
-      ``,
-      n === 1
-        ? `Invoice ${no} for ${d.org_name} was due on ${irishDate(d.invoice.due_on)} and we have not yet seen the payment.`
-        : `Invoice ${no} for ${d.org_name} is now 7 days overdue.`,
-      ``,
-      ...payLines(d, config),
-      ``,
-      n === 2
-        ? `If it is not paid by the end of ${pauseOn}, your account switches to read-only: you can still look at your data and download it, but you cannot make sales until the invoice is paid. Nothing is deleted.`
-        : `Your account keeps working. Please pay within the next few days to avoid it being switched to read-only.`,
-      ``,
-      `Invoices and bank details: ${billingPage(d.invoice.org_id)}`,
-      `If you have already paid, thank you: we match payments by hand.`,
-    ].join("\n"),
-  };
+  return { ...payDetails(d, config), n, pauseOn };
 }
 
-export function pausedEmailText(d: Context): { subject: string; text: string } {
-  const no = invoiceNumber(d.invoice.invoice_no);
+export function pausedProps(d: Context) {
   return {
-    subject: `[Tillflow] ${d.org_name} is now read-only until invoice ${no} is paid`,
-    text: [
-      `Hello,`,
-      ``,
-      `Invoice ${no} (${formatCents(d.invoice.total_cents)}) is still unpaid, so ${d.org_name} has been switched to read-only.`,
-      `You can still view your data and download reports and your full export. You cannot make sales, refunds or changes until it is paid. Nothing has been deleted.`,
-      ``,
-      `Pay with payment reference ${d.invoice.payment_reference}. Details: ${billingPage(d.invoice.org_id)}`,
-      `Once we see the payment your account is reopened.`,
-    ].join("\n"),
+    businessName: d.org_name,
+    invoiceNo: invoiceNumber(d.invoice.invoice_no),
+    amount: formatCents(d.invoice.total_cents),
+    paymentReference: d.invoice.payment_reference,
+    billingUrl: billingPage(d.invoice.org_id),
   };
 }
 
@@ -246,8 +194,7 @@ export async function sendPendingInvoiceEmails(config: BillingConfig): Promise<n
       },
       config,
     );
-    const { subject, text } = invoiceEmailText(d, config);
-    const ok = await mailOwners(d, subject, text, [
+    const ok = await mailOwners(d, "invoiceIssued", payDetails(d, config), [
       { filename: invoiceFileName(inv.invoice_no), content: pdf, contentType: "application/pdf" },
     ]);
     if (ok) {
@@ -293,8 +240,7 @@ async function remind(config: BillingConfig, invoiceId: string, n: 1 | 2): Promi
   try {
     const d = await read(invoiceId);
     if (d && d.invoice.status === "issued") {
-      const { subject, text } = reminderEmailText(d, config, n);
-      ok = await mailOwners(d, subject, text);
+      ok = await mailOwners(d, "paymentReminder", reminderProps(d, config, n));
     } else {
       ok = true; // paid in the meantime: nothing to send, keep the claim
     }
@@ -321,8 +267,7 @@ export async function dunningJob(now = new Date()): Promise<void> {
       if (await billingPause(inv.org_id, inv.id, today)) {
         const d = await read(inv.id);
         if (d) {
-          const { subject, text } = pausedEmailText(d);
-          await mailOwners(d, subject, text);
+          await mailOwners(d, "accountPaused", pausedProps(d));
         }
         logger.info(
           { job: "billing-dunning", org: inv.org_id },

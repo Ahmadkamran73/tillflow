@@ -190,7 +190,11 @@ describe("invoice job", () => {
     await invoiceJob(new Date("2026-11-02T10:00:00Z"));
     expect(sendMail).toHaveBeenCalledTimes(2);
     const m = sendMail.mock.calls[0]![0];
-    expect(m.subject).toContain("INV-000007");
+    // No invoice number or amount in the subject: the details are in the body.
+    expect(m.subject).toBe("Your Tillflow invoice is ready");
+    expect(m.replyTo).toBe("support@tillflow.ie");
+    expect(m.html).toContain("TF-7K3Q-1126-K");
+    expect(m.text).toContain("INV-000007");
     expect(m.text).toContain("TF-7K3Q-1126-K");
     expect(m.text).toContain("IE29AIBK93115212345678");
     expect(m.attachments[0]).toMatchObject({
@@ -252,8 +256,9 @@ describe("reminders and pause timing (fake clock, Irish dates)", () => {
       [INV, 2],
     ]);
     const second = sendMail.mock.calls.map((c) => c[0]).find((m) => m.subject.includes("Second"));
-    expect(second.text).toContain("end of 27/11/2026"); // the last of the 14 grace days
-    expect(second.text).toContain("Nothing is deleted");
+    const body = String(second.text).replace(/\s+/g, " "); // the text part may wrap lines
+    expect(body).toContain("end of 27/11/2026"); // the last of the 14 grace days
+    expect(body).toContain("Nothing is deleted");
   });
 
   it("a reminder already sent is not sent again", async () => {
@@ -276,7 +281,9 @@ describe("reminders and pause timing (fake clock, Irish dates)", () => {
     await run("2026-11-28T00:30:00Z");
     expect(ops.billingPause).toHaveBeenCalledWith(ORG, INV, "2026-11-28");
     expect(sendMail.mock.calls[0]![0].subject).toContain("read-only");
-    expect(sendMail.mock.calls[0]![0].text).toContain("Nothing has been deleted");
+    expect(String(sendMail.mock.calls[0]![0].text).replace(/\s+/g, " ")).toContain(
+      "Nothing has been deleted",
+    );
   });
 
   it("sends no pause email when the database declined (a super-admin hold), and reminders are not sent late", async () => {
