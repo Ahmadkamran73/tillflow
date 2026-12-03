@@ -644,3 +644,35 @@ export async function deviceBillingReadOnly(tokenHash: string): Promise<boolean>
     select ops.device_billing_state(${tokenHash}) as m`;
   return row?.m?.read_only === true;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Email notifications (migration 0059). They return only what an email needs.
+
+/** The business name and every owner's address; null for an unknown business. */
+export async function orgOwnerEmails(orgId: string): Promise<unknown> {
+  const [row] = await db()<{ r: unknown }[]>`select ops.org_owner_emails(${orgId}) as r`;
+  return row?.r ?? null;
+}
+
+/** Businesses on trial whose trial ends within `days` Irish days and that were not told yet. */
+export async function trialEndingCandidates(today: string, days: number): Promise<unknown> {
+  const [row] = await db()<{ r: unknown }[]>`
+    select ops.trial_ending_candidates(${today}::date, ${days}) as r`;
+  return row?.r ?? [];
+}
+
+export async function trialEndingClaim(orgId: string, days: number): Promise<boolean> {
+  const [row] = await db()<{ ok: boolean }[]>`
+    select ops.trial_ending_claim(${orgId}, ${days}) as ok`;
+  return row?.ok ?? false;
+}
+
+export async function trialEndingRelease(orgId: string): Promise<void> {
+  await db()`select ops.trial_ending_release(${orgId})`;
+}
+
+/** Counts, the shop and the uploader's address for a finished import; null while it is not done. */
+export async function importNotifyData(importId: string): Promise<unknown> {
+  const [row] = await db()<{ r: unknown }[]>`select ops.import_notify_data(${importId}) as r`;
+  return row?.r ?? null;
+}

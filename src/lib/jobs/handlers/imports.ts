@@ -6,6 +6,8 @@ import { buildCustomerItems } from "@/lib/import/validate-customers";
 import { buildSupplierItems } from "@/lib/import/validate-suppliers";
 import { buildStockItems } from "@/lib/import/validate-stock";
 import { parseUpload } from "@/lib/import/parse";
+import { appUrl } from "@/lib/email/links";
+import { sendTemplate } from "@/lib/email/send";
 import { t } from "@/lib/i18n";
 import { logger } from "@/lib/logger";
 import {
@@ -16,6 +18,7 @@ import {
   importBegin,
   importFile,
   importFinish,
+  importNotifyData,
   importPurge,
   type ImportBatchResult,
 } from "@/lib/ops/db";
@@ -58,6 +61,53 @@ async function applyAll<T extends { ref: string; rows: number[] }>(
   }
 }
 
+const notifyData = z.object({
+  org_id: z.uuid(),
+  org_name: z.string(),
+  type: z.string(),
+  status: z.string(),
+  created: z.number(),
+  updated: z.number(),
+  skipped: z.number(),
+  email: z.string().nullable(),
+});
+
+const KIND_LABEL: Record<string, string> = {
+  products: "product",
+  stock: "stock level",
+  customers: "customer",
+  suppliers: "supplier",
+};
+
+/**
+ * Tells whoever uploaded the file that the import is over. Counts only, nothing from the file. It
+ * never throws: the import is already finished, and a failed email must not fail or retry it.
+ */
+async function notifyFinished(importId: string): Promise<void> {
+  try {
+    const raw = await importNotifyData(importId);
+    if (!raw) return;
+    const d = notifyData.parse(raw);
+    if (!d.email) return;
+    const r = await sendTemplate({
+      to: d.email,
+      template: "importFinished",
+      props: {
+        businessName: d.org_name,
+        kind: KIND_LABEL[d.type] ?? "data",
+        ok: d.status === "done",
+        created: d.created,
+        updated: d.updated,
+        skipped: d.skipped,
+        importUrl: `${appUrl()}/o/${d.org_id}/products/import`,
+      },
+    });
+    if (r === "failed") logger.warn({ job: "import" }, "import finished email failed");
+  } catch {
+    logger.warn({ job: "import" }, "import finished email skipped");
+  }
+}
+
 /**
  * Runs a confirmed import (products, stock levels or customers): reads the stored file, validates it
  * again (the preview is not trusted), and writes it 500 rows at a time through the matching
@@ -72,6 +122,7 @@ export async function runImport(data: z.infer<typeof importPayload>): Promise<vo
     const bytes = await importFile(data.import_id);
     if (!bytes) {
       await importFinish(data.import_id, false, 0, [], "file_expired");
+      await notifyFinished(data.import_id);
       return;
     }
     const parsed = await parseUpload(start.file_name, bytes);
@@ -127,8 +178,10 @@ export async function runImport(data: z.infer<typeof importPayload>): Promise<vo
     );
     // Counts only: customer files hold personal data and nothing from them is ever logged.
     logger.info({ job: "import", type, rows: parsed.rows.length }, "import finished");
+    await notifyFinished(data.import_id);
   } catch (error) {
     await importFinish(data.import_id, false, 0, [], "unexpected_error");
+    await notifyFinished(data.import_id);
     throw error;
   }
 }

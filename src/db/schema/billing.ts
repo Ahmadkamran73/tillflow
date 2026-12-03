@@ -46,6 +46,8 @@ export const subscriptions = pgTable(
      * entirely while it was paused are not invoiced: the next invoice period starts on this day.
      */
     resumedOn: date("resumed_on"),
+    /** When the "trial ends in 3 days" email was claimed, so it goes out once (null = not yet). */
+    trialEndingEmailedAt: timestamp("trial_ending_emailed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

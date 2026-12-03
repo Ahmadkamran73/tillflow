@@ -225,6 +225,13 @@
       "when": 1792158859968,
       "tag": "0054_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792505973110,
+      "tag": "0058_trial_ending_email",
+      "breakpoints": true
     }
   ]
 }
