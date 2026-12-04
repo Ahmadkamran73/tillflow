@@ -24,6 +24,47 @@ const withSerwist = withSerwistInit({
   reloadOnOnline: false,
 });
 
+const isDev = process.env.NODE_ENV !== "production";
+
+// A static policy (no per-request nonce): nonces would make every page render on each request and
+// fight the register service worker's page cache. What it locks down: framing, <object>, <base>,
+// where forms post and where the browser may connect. Scripts and styles still allow inline code
+// because Next injects inline bootstrap scripts; moving to nonces is a later hardening step.
+// 'wasm-unsafe-eval': the till checks PINs offline with Argon2 (hash-wasm, WebAssembly); it allows
+// compiling WebAssembly only, not eval() of strings.
+// connect-src: this app, and the till's local print bridge on the same machine (loopback only).
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self' http://127.0.0.1:* http://localhost:*${isDev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // usb: the register prints receipts over WebUSB. Everything else sensitive is off.
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(self)",
+  },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  ...(isDev
+    ? []
+    : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+];
+
 const nextConfig: NextConfig = {
   // `next dev` runs Turbopack, which ignores the webpack-only Serwist plugin; say so explicitly.
   turbopack: {},
@@ -32,6 +73,7 @@ const nextConfig: NextConfig = {
   experimental: { cpus: 2 },
   async headers() {
     return [
+      { source: "/:path*", headers: securityHeaders },
       {
         source: "/sw.js",
         headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],

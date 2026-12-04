@@ -232,6 +232,13 @@
       "when": 1792505973110,
       "tag": "0058_trial_ending_email",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796307449651,
+      "tag": "0060_account_closures",
+      "breakpoints": true
     }
   ]
 }

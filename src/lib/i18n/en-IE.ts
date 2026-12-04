@@ -2,6 +2,7 @@ import { catalogEnIE } from "./catalog-en-IE";
 import { customersEnIE } from "./customers-en-IE";
 import { importEnIE } from "./import-en-IE";
 import { reportsEnIE } from "./reports-en-IE";
+import { privacyEnIE } from "./privacy-en-IE";
 import { suppliersEnIE } from "./suppliers-en-IE";
 import { deviceEnIE } from "./device-en-IE";
 import { inventoryEnIE } from "./inventory-en-IE";
@@ -189,6 +190,7 @@ export const enIE = {
   ...refundsEnIE,
   ...customersEnIE,
   ...suppliersEnIE,
+  ...privacyEnIE,
   ...importEnIE,
   ...restaurantEnIE,
   ...reportsEnIE,

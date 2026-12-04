@@ -78,6 +78,7 @@ export async function signUpAndEnrol(page: Page, email: string, businessName: st
   await page.getByLabel("Business name").fill(businessName);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel(/I accept the/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email");
 

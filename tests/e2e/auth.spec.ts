@@ -28,6 +28,7 @@ test("two-step verification can be skipped at sign-up, with a reminder until it 
   await page.getByLabel("Business name").fill("Skip MFA Shop");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel(/I accept the/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email");
   await page.goto(await emailedLink(email));

@@ -4,6 +4,7 @@ import { reportError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { createBoss, DEFAULT_QUEUE_OPTIONS, registerHandler, type JobHandler } from "./boss";
 import { BILLING_HANDLERS } from "./handlers/billing";
+import { CLOSURE_HANDLERS } from "./handlers/closure";
 import { IMPORT_HANDLERS } from "./handlers/imports";
 import { NOTIFICATION_HANDLERS } from "./handlers/notifications";
 import { OPS_HANDLERS } from "./handlers/ops";
@@ -21,6 +22,7 @@ const HANDLERS: JobHandler[] = [
   ...REPORT_HANDLERS,
   ...BILLING_HANDLERS,
   ...NOTIFICATION_HANDLERS,
+  ...CLOSURE_HANDLERS,
 ];
 
 const RETRY_MS = 60_000;

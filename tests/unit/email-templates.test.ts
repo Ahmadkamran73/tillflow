@@ -52,6 +52,17 @@ const samples: { [N in TemplateName]: PropsOf<N> } = {
     billingUrl: pay.billingUrl,
   },
   accountUnpaused: { businessName: "Zebra Café Ltd", dashboardUrl: "https://pos.tillflow.ie/o/x" },
+  accountClosureRequested: {
+    businessName: "Zebra Café Ltd",
+    eraseOn: "2 January 2027",
+    privacyUrl: "https://pos.tillflow.ie/o/x/settings/privacy",
+  },
+  accountClosureReminder: {
+    businessName: "Zebra Café Ltd",
+    eraseOn: "2 January 2027",
+    privacyUrl: "https://pos.tillflow.ie/o/x/settings/privacy",
+  },
+  accountClosed: { businessName: "Zebra Café Ltd" },
   receipt: { text: "Zebra Café\nTotal  €4.50", subject: "Your receipt", vatInvoice: false },
   zReport: { text: "Z 000012\nOver/short -0.05" },
   exportRequested: {

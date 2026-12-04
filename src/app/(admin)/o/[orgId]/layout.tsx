@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { BackOfficeShell } from "@/components/back-office/shell";
 import { requireRole } from "@/lib/auth";
 import { t } from "@/lib/i18n";
+import { getPendingClosure } from "@/lib/account-closure/queries";
 import { getBillingBanner } from "@/lib/billing/owner";
 import { getOrganisation } from "@/lib/org";
 
@@ -19,7 +20,10 @@ export default async function OrgLayout({
   const org = await getOrganisation(orgId);
   if (!org) notFound();
   if (!org.onboardedAt && role === "owner") redirect("/onboarding");
-  const billing = await getBillingBanner(orgId);
+  const [billing, closure] = await Promise.all([
+    getBillingBanner(orgId),
+    role === "owner" ? getPendingClosure(orgId) : null,
+  ]);
 
   return (
     <BackOfficeShell orgId={orgId} orgName={org.name} role={role}>
@@ -37,7 +41,29 @@ export default async function OrgLayout({
           </Link>
         </aside>
       )}
-      {billing ? (
+      {closure ? (
+        <div
+          role="region"
+          aria-label={t("privacy.banner.label")}
+          className="border-destructive bg-muted mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 px-4 py-3 text-sm font-medium"
+        >
+          <span className="inline-flex items-center gap-2">
+            <TriangleAlertIcon aria-hidden className="size-5 shrink-0" />
+            {t("privacy.banner", {
+              date: new Intl.DateTimeFormat("en-IE", {
+                dateStyle: "long",
+                timeZone: "Europe/Dublin",
+              }).format(closure.effectiveAt),
+            })}
+          </span>
+          <Link
+            href={`/o/${orgId}/settings/privacy`}
+            className="inline-flex min-h-12 items-center font-medium underline underline-offset-4"
+          >
+            {t("privacy.banner.link")}
+          </Link>
+        </div>
+      ) : billing ? (
         <div
           role="region"
           aria-label={t("billing.noticeLabel")}

@@ -46,3 +46,56 @@ export const staffInvite: Template<{
     </Layout>
   ),
 };
+
+export const accountClosureRequested: Template<{
+  businessName: string;
+  eraseOn: string;
+  privacyUrl: string;
+}> = {
+  subject: () => "Closing your Tillflow account",
+  render: (p) => (
+    <Layout preview="Your account will close in 30 days." title="Closing your account">
+      <P>
+        A request to close {p.businessName} was made. The business is read-only from now on: you can
+        sign in, look at your data and download it, but no new sales can be recorded.
+      </P>
+      <P>
+        On {p.eraseOn} we will erase the personal data (customers, staff names and PINs, logins).
+        Sales, VAT and billing records are kept for six years, as Irish law requires, and then
+        deleted.
+      </P>
+      <Button href={p.privacyUrl}>Download your data or cancel</Button>
+      <Small>If you did not ask for this, cancel it now and change your password.</Small>
+    </Layout>
+  ),
+};
+
+export const accountClosureReminder: Template<{
+  businessName: string;
+  eraseOn: string;
+  privacyUrl: string;
+}> = {
+  subject: () => "Your Tillflow account closes soon",
+  render: (p) => (
+    <Layout preview="Last chance to download your data." title="Your account closes on schedule">
+      <P>
+        {p.businessName} will be closed and its personal data erased on {p.eraseOn}. Download your
+        data before then, or cancel the closure if you changed your mind.
+      </P>
+      <Button href={p.privacyUrl}>Download or cancel</Button>
+    </Layout>
+  ),
+};
+
+export const accountClosed: Template<{ businessName: string }> = {
+  subject: () => "Your Tillflow account is closed",
+  render: (p) => (
+    <Layout preview="Personal data has been erased." title="Your account is closed">
+      <P>
+        {p.businessName} is closed and its personal data has been erased. Sales, VAT and billing
+        records are kept for six years, as Irish law requires, and then deleted.
+      </P>
+      <Small>You will not hear from us again about this account.</Small>
+    </Layout>
+  ),
+};
