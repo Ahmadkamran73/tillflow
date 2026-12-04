@@ -25,6 +25,9 @@ async function trialEndsOn(ctx: Ctx, shop: Shop, date: string) {
                  where id = ${shop.orgId}`;
 }
 
+/** The calendar date `n` days from today (UTC). The tests are relative to now: a fixed date goes stale. */
+const ymd = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
 const candidates = async (ctx: Ctx, today: string, days = 3) =>
   (
     (await ctx.sql`select ops.trial_ending_candidates(${today}::date, ${days}) as r`)[0]!.r as {
@@ -68,37 +71,37 @@ describe("trial ending reminder", () => {
       const { a, b } = ctx.world;
       await subscription(ctx, a);
       await subscription(ctx, b);
-      await trialEndsOn(ctx, a, "2026-10-23");
-      await trialEndsOn(ctx, b, "2026-10-30");
-      expect(await candidates(ctx, "2026-10-20")).toContain(a.orgId);
-      expect(await candidates(ctx, "2026-10-20")).not.toContain(b.orgId);
-      expect(await candidates(ctx, "2026-10-19")).not.toContain(a.orgId); // 4 days away
-      expect(await candidates(ctx, "2026-10-22")).toContain(a.orgId); // a job that was down still catches it
+      await trialEndsOn(ctx, a, ymd(3));
+      await trialEndsOn(ctx, b, ymd(10));
+      expect(await candidates(ctx, ymd(0))).toContain(a.orgId);
+      expect(await candidates(ctx, ymd(0))).not.toContain(b.orgId);
+      expect(await candidates(ctx, ymd(-1))).not.toContain(a.orgId); // 4 days away
+      expect(await candidates(ctx, ymd(2))).toContain(a.orgId); // a job that was down still catches it
       await ctx.sql`update organisations set trial_ends_at = now() - interval '1 hour' where id = ${a.orgId}`;
-      expect(await candidates(ctx, "2026-10-20")).not.toContain(a.orgId);
+      expect(await candidates(ctx, ymd(0))).not.toContain(a.orgId);
     }));
 
   it("skips a business that is not on trial", () =>
     inWorld(async (ctx) => {
       const { a } = ctx.world;
       await subscription(ctx, a);
-      await trialEndsOn(ctx, a, "2026-10-23");
+      await trialEndsOn(ctx, a, ymd(3));
       await ctx.sql`update subscriptions set status = 'active' where org_id = ${a.orgId}`;
-      expect(await candidates(ctx, "2026-10-20")).not.toContain(a.orgId);
+      expect(await candidates(ctx, ymd(0))).not.toContain(a.orgId);
     }));
 
   it("is claimed exactly once and can be handed back", () =>
     inWorld(async (ctx) => {
       const { a } = ctx.world;
       await subscription(ctx, a);
-      await trialEndsOn(ctx, a, "2026-10-23");
+      await trialEndsOn(ctx, a, ymd(3));
       const claim = async () =>
         (await ctx.sql`select ops.trial_ending_claim(${a.orgId}, 3) as ok`)[0]!.ok;
       expect(await claim()).toBe(true);
       expect(await claim()).toBe(false);
-      expect(await candidates(ctx, "2026-10-20")).not.toContain(a.orgId);
+      expect(await candidates(ctx, ymd(0))).not.toContain(a.orgId);
       await ctx.sql`select ops.trial_ending_release(${a.orgId})`;
-      expect(await candidates(ctx, "2026-10-20")).toContain(a.orgId);
+      expect(await candidates(ctx, ymd(0))).toContain(a.orgId);
       expect(await claim()).toBe(true);
     }));
 
@@ -106,9 +109,9 @@ describe("trial ending reminder", () => {
     inWorld(async (ctx) => {
       const { a } = ctx.world;
       await subscription(ctx, a);
-      await trialEndsOn(ctx, a, "2026-10-23");
+      await trialEndsOn(ctx, a, ymd(3));
       await ctx.sql`select ops.trial_ending_claim(${a.orgId}, 3)`;
-      expect(await candidates(ctx, "2026-10-20")).not.toContain(a.orgId);
+      expect(await candidates(ctx, ymd(0))).not.toContain(a.orgId);
       // The reminder was stamped now; extend the trial well past it and move "today" on.
       await ctx.sql`update organisations set trial_ends_at = now() + interval '20 days' where id = ${a.orgId}`;
       expect(

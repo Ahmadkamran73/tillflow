@@ -18,7 +18,9 @@
     "db:reset": "supabase db reset",
     "verify": "tsx scripts/verify-phase0.ts",
     "verify:code": "pnpm lint && pnpm check:imports && pnpm typecheck && pnpm test && pnpm build",
-    "check:imports": "tsx scripts/check-privileged-imports.ts"
+    "check:imports": "tsx scripts/check-privileged-imports.ts",
+    "check:restore": "tsx scripts/check-restore.ts",
+    "load:sales": "tsx scripts/load-test-sales.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -53,6 +55,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.64.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
