@@ -195,5 +195,4 @@ export const registerEnIE = {
   "receipt.tip": "Tip",
   "receipt.reference": "Ref",
   "receipt.change": "Change",
-  "receipt.emailSubject": "Your receipt from {shop}",
 } as const;

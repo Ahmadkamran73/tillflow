@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { type ReactNode, useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -24,13 +24,15 @@ type Props = {
   submitLabel: string;
   /** Extra non-secret values posted with the form (e.g. the post-login destination). */
   hidden?: Record<string, string>;
+  /** Required tick boxes (e.g. accepting the terms), shown above the submit button. */
+  checkboxes?: { name: string; label: ReactNode }[];
 };
 
 /**
  * One form for every auth screen. Server action does the validation; this only shows the result.
  * Text fields keep what was typed after an error, password fields are cleared.
  */
-export function AuthForm({ action, fields, submitLabel, hidden }: Props) {
+export function AuthForm({ action, fields, submitLabel, hidden, checkboxes }: Props) {
   // Inputs stay uncontrolled so text typed before hydration is never wiped. React 19 resets a form
   // after its action runs, so remember the submitted non-secret values and use them as defaults.
   const [saved, setSaved] = useState<{ attempt: number; values: Record<string, string> }>({
@@ -123,6 +125,31 @@ export function AuthForm({ action, fields, submitLabel, hidden }: Props) {
               <FieldError id={`${id}-error`} errors={errors.map((message) => ({ message }))} />
             ) : null}
           </Field>
+        );
+      })}
+
+      {(checkboxes ?? []).map((c) => {
+        const id = `field-${c.name}`;
+        const errors = state.fieldErrors?.[c.name];
+        return (
+          <div key={c.name} className="flex flex-col gap-1">
+            <div className="flex items-start gap-3">
+              <input
+                id={id}
+                name={c.name}
+                type="checkbox"
+                className="mt-1 size-6 shrink-0"
+                aria-invalid={errors ? true : undefined}
+                aria-describedby={errors ? `${id}-error` : undefined}
+              />
+              <label htmlFor={id} className="text-sm">
+                {c.label}
+              </label>
+            </div>
+            {errors ? (
+              <FieldError id={`${id}-error`} errors={errors.map((message) => ({ message }))} />
+            ) : null}
+          </div>
         );
       })}
 

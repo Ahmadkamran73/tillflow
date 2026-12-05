@@ -18,11 +18,14 @@
     "db:reset": "supabase db reset",
     "verify": "tsx scripts/verify-phase0.ts",
     "verify:code": "pnpm lint && pnpm check:imports && pnpm typecheck && pnpm test && pnpm build",
-    "check:imports": "tsx scripts/check-privileged-imports.ts"
+    "check:imports": "tsx scripts/check-privileged-imports.ts",
+    "check:restore": "tsx scripts/check-restore.ts",
+    "load:sales": "tsx scripts/load-test-sales.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@hookform/resolvers": "^5.9.1",
+    "@react-email/render": "2.1.1",
     "@react-pdf/renderer": "4.9.0",
     "@serwist/next": "^9.5.13",
     "@supabase/ssr": "^0.12.7",
@@ -34,9 +37,9 @@
     "exceljs": "4.4.0",
     "hash-wasm": "^4.12.0",
     "lucide-react": "^1.55.0",
-    "next": "16.4.0",
+    "next": "16.4.6",
     "next-themes": "^0.4.6",
-    "nodemailer": "^10.1.0",
+    "nodemailer": "^10.6.3",
     "papaparse": "5.7.0",
     "pg-boss": "12.35.0",
     "pino": "^10.4.0",
@@ -52,6 +55,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.64.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
@@ -67,7 +71,7 @@
     "dotenv": "^18.0.7",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.8",
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^30.1.2",

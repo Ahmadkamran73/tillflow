@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient, requireSuperadmin } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
+import { enqueue } from "@/lib/jobs";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   MAX_STATEMENT_BYTES,
@@ -57,6 +58,14 @@ export async function markInvoicePaidAction(formData: FormData): Promise<void> {
     }
     return back(filter, "error");
   }
+  // Tell the owners (and, if this payment reopened a paused business, say so). A queue failure
+  // never undoes the payment; the audit log has it either way.
+  await enqueue("email-payment-received", { invoice_id: parsed.data.invoiceId }).catch(() =>
+    reportError(new Error("payment email not queued"), {
+      source: "server",
+      route: "admin-billing",
+    }),
+  );
   return back(filter, "paid");
 }
 
@@ -91,6 +100,12 @@ export async function unpauseOrganisationAction(formData: FormData): Promise<voi
     }
     return back(filter, "error");
   }
+  await enqueue("email-account-unpaused", { org_id: parsed.data.orgId }).catch(() =>
+    reportError(new Error("unpause email not queued"), {
+      source: "server",
+      route: "admin-billing",
+    }),
+  );
   return back(filter, "unpaused");
 }
 

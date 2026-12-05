@@ -6,6 +6,7 @@ import { z } from "zod";
 import { presets, type BusinessType } from "@/config/business-type-presets";
 import { createSupabaseServerClient, requireRole } from "@/lib/auth";
 import { fieldErrorsOf, type FormState } from "@/lib/auth/schemas";
+import { enqueue } from "@/lib/jobs";
 import { logger } from "@/lib/logger";
 import { businessTypeInput, onboardingInput } from "@/lib/onboarding";
 
@@ -51,6 +52,11 @@ export async function completeOnboardingAction(
     logger.error({ code: error.code }, "complete_onboarding failed");
     return { error: "We could not finish setting up. Please try again." };
   }
+  // The welcome email: complete_onboarding runs once per business, so this does too. A queue
+  // failure must not undo or block onboarding.
+  await enqueue("email-welcome", { org_id: orgId.data }).catch((e) =>
+    logger.warn({ job: "email-welcome", code: (e as { code?: string }).code }, "not queued"),
+  );
   // ponytail: "import" lands on the dashboard too; send it to the import screen once that exists.
   redirect(`/o/${orgId.data}/dashboard`);
 }

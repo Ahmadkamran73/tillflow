@@ -37,6 +37,7 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
     email: str(formData, "email"),
     password: str(formData, "password"),
     businessName: str(formData, "businessName"),
+    acceptTerms: str(formData, "acceptTerms"),
   });
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) };
   const { email, password, businessName } = parsed.data;
@@ -49,7 +50,7 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
     email,
     password,
     options: {
-      data: { business_name: businessName },
+      data: { business_name: businessName, terms_accepted_at: new Date().toISOString() },
       emailRedirectTo: `${appUrl()}/auth/callback?next=/o`,
     },
   });

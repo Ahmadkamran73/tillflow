@@ -189,6 +189,7 @@ test("an owner without two-step verification must type the password again for th
   await page.getByLabel("Business name").fill("Export password shop");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel(/I accept the/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email");
   await page.goto(await emailedLink(email)); // an emailed link is not a password sign-in
