@@ -9,3 +9,8 @@ overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
   # GHSA-6qxp-vccf-f47h in the MCP SDK that the shadcn CLI pulls in (the CLI is dev tooling only).
   "@modelcontextprotocol/sdk": ^1.31.0
+  # Transitive advisories found by pnpm audit (2026-12-04). zod is pulled in by @serwist/next (memory
+  # exhaustion on oversized collections), fast-uri by ajv under @hookform/resolvers, uuid by exceljs.
+  zod: ^4.6.6
+  fast-uri: ^3.1.9
+  exceljs>uuid: ^11.1.1

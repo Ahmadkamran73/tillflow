@@ -66,6 +66,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Do not advertise the framework in every response.
+  poweredByHeader: false,
   // `next dev` runs Turbopack, which ignores the webpack-only Serwist plugin; say so explicitly.
   turbopack: {},
   // Hostinger's build box reports 63 CPUs but caps the account's threads, so the default worker
