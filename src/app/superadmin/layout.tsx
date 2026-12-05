@@ -32,6 +32,7 @@ export default function SuperadminLayout({ children }: { children: React.ReactNo
                 match: ["/superadmin/orgs"],
               },
               { href: "/superadmin/billing", label: t("superadmin.nav.billing") },
+              { href: "/superadmin/settings", label: t("superadmin.nav.settings") },
             ]}
           />
         </nav>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient, requireSuperadmin } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
+import { parseCents } from "@/lib/money";
 import { rateLimit } from "@/lib/rate-limit";
 
 /**
@@ -78,4 +79,44 @@ export async function unpauseFromOrgAction(formData: FormData): Promise<void> {
   });
   if (error) return fail(id, "admin_unpause", error.code);
   return back(id, "unpaused");
+}
+
+/**
+ * The monthly price and trial length (migration 0064). Same checks as the actions above; the
+ * price is typed in euro, parsed to integer cents by the money library, never by float maths.
+ */
+export async function saveBillingSettingsAction(formData: FormData): Promise<void> {
+  const back = (result: string): never => redirect(`/superadmin/settings?result=${result}`);
+  const { user } = await requireSuperadmin("/superadmin/settings");
+  const limit = await rateLimit("superadmin", user.id);
+  if (!limit.allowed) return back("error");
+  const priceCents = parseCents(String(formData.get("price") ?? ""));
+  const parsed = z
+    .object({
+      priceCents: z.number().int().min(1).max(10_000_000),
+      trialDays: z.coerce.number().int().min(0).max(365),
+      note,
+    })
+    .safeParse({
+      priceCents,
+      trialDays: formData.get("trialDays"),
+      note: formData.get("note"),
+    });
+  if (!parsed.success) return back("error");
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("admin_set_billing_settings", {
+    p_price_cents: parsed.data.priceCents,
+    p_trial_days: parsed.data.trialDays,
+    p_note: parsed.data.note,
+  });
+  if (error) {
+    if (error.code !== "22023" && error.code !== "42501") {
+      await reportError(new Error(`admin_set_billing_settings failed: ${error.code}`), {
+        source: "server",
+        route: "superadmin",
+      });
+    }
+    return back("error");
+  }
+  return back("saved");
 }

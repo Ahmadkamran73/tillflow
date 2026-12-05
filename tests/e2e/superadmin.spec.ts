@@ -20,6 +20,7 @@ const OTHER = "198.51.100.7";
 const PATHS = (orgId: string) => [
   "/superadmin",
   "/superadmin/billing",
+  "/superadmin/settings",
   `/superadmin/orgs/${orgId}`,
   `/superadmin/orgs/${orgId}/view/dashboard`,
   `/superadmin/orgs/${orgId}/view/sales`,
@@ -134,10 +135,30 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     await expect(page.getByRole("note")).toContainText(`Viewing ${bizName} read-only`);
     await expect(page.locator("form")).toHaveCount(0);
-    await expect(page.locator("main button, main input[type=submit], main [role=button]")).toHaveCount(0);
+    await expect(
+      page.locator("main button, main input[type=submit], main [role=button]"),
+    ).toHaveCount(0);
   }
   await page.getByRole("link", { name: "Exit read-only view" }).click();
   await expect(page.getByRole("heading", { name: bizName, level: 1 })).toBeVisible();
+
+  // Billing settings: the price is typed in euro, saved as cents, and the change is logged.
+  await page.goto("/superadmin/settings");
+  await expect(page.getByRole("heading", { name: "Billing settings", level: 1 })).toBeVisible();
+  await expect(page.getByLabel("Free trial length (days)")).toHaveValue("14");
+  await page.getByLabel("Monthly price, excluding VAT (euro)").fill("49.00");
+  await page.getByLabel("Free trial length (days)").fill("21");
+  await page.getByLabel("Reason for the change").fill("e2e launch price");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Billing settings saved.")).toBeVisible();
+  await expect(page.getByText("Now: €49.00 a month, 21-day trial.")).toBeVisible();
+  const [saved] = await sql`select price_cents, trial_days from platform_settings`;
+  expect(saved).toEqual({ price_cents: 4900, trial_days: 21 });
+  // A change with nothing new, or a bad price, saves nothing and says so.
+  await page.getByLabel("Reason for the change").fill("same again");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText(/were not saved/)).toBeVisible();
+  await sql`update platform_settings set price_cents = null, trial_days = 14`; // leave the shared database as found
 
   // Everything is in that business's audit log, attributed to the admin.
   const log = await sql`select action, actor_user_id from audit_log

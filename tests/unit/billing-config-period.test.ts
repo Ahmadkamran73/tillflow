@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ibanValid, parseBillingConfig, formatIban } from "@/lib/billing/config";
+import {
+  ibanValid,
+  parseBillingConfig,
+  formatIban,
+  resolveBillingSettings,
+} from "@/lib/billing/config";
 import {
   addDays,
   addMonths,
@@ -40,8 +45,10 @@ describe("billing config", () => {
     }
   });
 
-  it("refuses to run with the price or bank details missing (no silent defaults)", () => {
-    for (const key of Object.keys(env)) {
+  it("refuses to run with the bank details missing (the price and trial are saved in the database)", () => {
+    for (const key of Object.keys(env).filter(
+      (k) => k !== "BILLING_PRICE_CENTS" && k !== "BILLING_TRIAL_DAYS",
+    )) {
       const copy: Record<string, string | undefined> = { ...env };
       delete copy[key];
       const r = parseBillingConfig(copy);
@@ -154,5 +161,56 @@ describe("reminders and pause timing", () => {
     const dueDst = "2026-10-20";
     expect(dunningState("2026-10-27", dueDst, 14)).toBe("reminder_2");
     expect(dunningState("2026-11-04", dueDst, 14)).toBe("pause");
+  });
+});
+
+describe("price and trial: saved setting first, environment only as a fallback", () => {
+  const base = () => {
+    const r = parseBillingConfig({
+      BILLING_GRACE_DAYS: "14",
+      BILLING_INVOICE_DUE_DAYS: "14",
+      BILLING_VAT_RATE: "23",
+      BILLING_ACCOUNT_NAME: "Tillflow Ltd",
+      BILLING_IBAN: "IE29AIBK93115212345678",
+      BILLING_BIC: "AIBKIE2D",
+      BILLING_VAT_NUMBER: "IE1234567FA",
+      BILLING_ADDRESS: "1 Main Street, Dublin",
+    });
+    if (!r.ok) throw new Error(r.errors.join());
+    return r.config;
+  };
+
+  it("parses without a price or trial in the environment", () => {
+    expect(base().priceCents).toBeNull();
+    expect(base().trialDays).toBeNull();
+  });
+
+  it("uses the saved price and trial", () => {
+    expect(resolveBillingSettings(base(), { price_cents: 4900, trial_days: 14 })).toEqual({
+      ok: true,
+      priceCents: 4900,
+      trialDays: 14,
+    });
+  });
+
+  it("the saved price beats the environment price", () => {
+    const c = { ...base(), priceCents: 1000, trialDays: 7 };
+    expect(resolveBillingSettings(c, { price_cents: 4900, trial_days: 14 })).toMatchObject({
+      priceCents: 4900,
+      trialDays: 14,
+    });
+  });
+
+  it("falls back to the environment price while none is saved", () => {
+    const c = { ...base(), priceCents: 1000 };
+    expect(resolveBillingSettings(c, { price_cents: null, trial_days: 14 })).toMatchObject({
+      ok: true,
+      priceCents: 1000,
+    });
+  });
+
+  it("refuses to invoice when there is no price anywhere", () => {
+    expect(resolveBillingSettings(base(), { price_cents: null, trial_days: 14 }).ok).toBe(false);
+    expect(resolveBillingSettings(base(), null).ok).toBe(false);
   });
 });

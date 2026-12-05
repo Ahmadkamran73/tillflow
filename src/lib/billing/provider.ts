@@ -56,7 +56,9 @@ export interface BillingProvider {
 }
 
 /** v1: one fixed price, VAT added on top, paid by SEPA transfer quoting the payment reference. */
-export function bankTransferProvider(config: BillingConfig): BillingProvider {
+export function bankTransferProvider(
+  config: BillingConfig & { priceCents: number },
+): BillingProvider {
   return {
     name: "bank_transfer",
     draftInvoice({ id, orgId, period, today }) {
@@ -92,6 +94,8 @@ export function bankTransferProvider(config: BillingConfig): BillingProvider {
 }
 
 /** The provider in force. v2 chooses between providers here (a setting), nowhere else. */
-export function getBillingProvider(config: BillingConfig): BillingProvider {
+export function getBillingProvider(
+  config: BillingConfig & { priceCents: number },
+): BillingProvider {
   return bankTransferProvider(config);
 }
