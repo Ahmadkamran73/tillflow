@@ -18,7 +18,7 @@ by hand by the Tillflow super-admin. No payment provider is installed or called 
 
 ## Settings (environment; nothing has a default)
 
-`BILLING_PRICE_CENTS` (ex VAT), `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS`,
+`BILLING_PRICE_CENTS` (ex VAT; fallback only, the price saved in Superadmin > Settings wins) and `BILLING_TRIAL_DAYS` (ignored once the database row exists), `BILLING_GRACE_DAYS`,
 `BILLING_INVOICE_DUE_DAYS`, `BILLING_VAT_RATE`, `BILLING_ACCOUNT_NAME`, `BILLING_IBAN`,
 `BILLING_BIC`, `BILLING_VAT_NUMBER`, `BILLING_ADDRESS`, and optionally `BILLING_SUPPLIER_NAME` (the seller
 named on the invoice; if unset it is the bank account holder). The two names may legitimately differ:
@@ -167,4 +167,5 @@ Verify: the person signs in with two-step verification and opens `/admin/billing
 a 404. Remove with `delete from public.platform_admins where user_id = '<id>';`. Do it on local
 first, then staging, and on production only when real invoices are to be handled. Never add an
 account just to make a test pass; tests create their own throw-away admins.
+
 - Pause and reminders use the Irish date at the time the hourly job runs (up to an hour late).

@@ -139,3 +139,41 @@ export const platformAdmins = pgTable("platform_admins", {
   userId: uuid("user_id").primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Platform billing settings, one row (id = 1): the monthly price (ex VAT) and the trial length.
+ * Platform data like `platform_admins`: no org_id, no client access. Changed only by
+ * `public.admin_set_billing_settings` (platform admin, two-step); read by the billing job through
+ * `ops.billing_settings`. A null price means "not set yet": the job then falls back to the
+ * `BILLING_PRICE_CENTS` environment value, and with neither it invoices nobody.
+ */
+export const platformSettings = pgTable(
+  "platform_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    priceCents: integer("price_cents"),
+    trialDays: integer("trial_days").notNull().default(14),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by"),
+  },
+  (t) => [
+    check("platform_settings_singleton", sql`${t.id} = 1`),
+    check(
+      "platform_settings_price",
+      sql`${t.priceCents} is null or (${t.priceCents} between 1 and 10000000)`,
+    ),
+    check("platform_settings_trial", sql`${t.trialDays} between 0 and 365`),
+  ],
+);
+
+/** Append-only history of every change to the platform billing settings. */
+export const platformSettingsLog = pgTable("platform_settings_log", {
+  id: uuid("id").primaryKey(),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  changedBy: uuid("changed_by"),
+  oldPriceCents: integer("old_price_cents"),
+  newPriceCents: integer("new_price_cents").notNull(),
+  oldTrialDays: integer("old_trial_days").notNull(),
+  newTrialDays: integer("new_trial_days").notNull(),
+  note: text("note").notNull(),
+});

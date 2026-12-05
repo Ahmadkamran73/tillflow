@@ -1,7 +1,11 @@
 import "server-only";
 import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
-import { loadBillingConfig, type BillingConfig } from "@/lib/billing/config";
+import {
+  loadBillingConfig,
+  resolveBillingSettings,
+  type BillingConfig,
+} from "@/lib/billing/config";
 import {
   invoiceFileName,
   invoiceNumber,
@@ -30,6 +34,7 @@ import {
   billingPendingEmails,
   billingReminderClaim,
   billingReminderRelease,
+  billingSettings,
 } from "@/lib/ops/db";
 import type { JobHandler } from "../boss";
 
@@ -137,7 +142,12 @@ export function pausedProps(d: Context) {
 // ------------------------------------------------------------------------------ invoicing
 
 /** Issues one invoice, trying a fresh payment reference if the random part clashes (rare). */
-async function issue(config: BillingConfig, orgId: string, period: Period, today: string) {
+async function issue(
+  config: BillingConfig & { priceCents: number },
+  orgId: string,
+  period: Period,
+  today: string,
+) {
   const provider = getBillingProvider(config);
   for (let attempt = 1; ; attempt++) {
     const d = provider.draftInvoice({ id: uuidv7(), orgId, period, today });
@@ -209,7 +219,16 @@ export async function sendPendingInvoiceEmails(config: BillingConfig): Promise<n
 export async function invoiceJob(now = new Date()): Promise<void> {
   const config = configOrStop("billing-invoices");
   if (!config) return;
-  const created = await billingEnsureSubscriptions(config.trialDays, config.priceCents);
+  const settings = resolveBillingSettings(config, await billingSettings());
+  if (!settings.ok) {
+    logger.error(
+      { job: "billing-invoices", problem: settings.error },
+      "billing is not configured: job skipped",
+    );
+    return;
+  }
+  const priced = { ...config, priceCents: settings.priceCents };
+  const created = await billingEnsureSubscriptions(settings.trialDays, settings.priceCents);
   const today = dublinDate(now);
   let issued = 0;
   for (const c of await billingCandidates()) {
@@ -223,7 +242,7 @@ export async function invoiceJob(now = new Date()): Promise<void> {
       now,
     );
     if (!period) continue;
-    const r = await issue(config, c.org_id, period, today);
+    const r = await issue(priced, c.org_id, period, today);
     if (r.created) issued++;
   }
   const emailed = await sendPendingInvoiceEmails(config);

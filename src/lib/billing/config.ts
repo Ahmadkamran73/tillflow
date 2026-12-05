@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 /**
- * Billing settings come from the environment only: nothing here has a default for the price or the
- * bank details, so a shop is never invoiced from a guess. `parseBillingConfig` returns an error
+ * Billing settings come from the environment, except the price and the trial length: a platform
+ * admin sets those in /superadmin/settings (table platform_settings). The environment price is
+ * only a fallback until one is saved. Nothing here has a default for the price or the bank
+ * details, so a shop is never invoiced from a guess. `parseBillingConfig` returns an error
  * list instead of throwing, so jobs can log it and stop without crashing the worker.
  */
 
@@ -26,9 +28,13 @@ const intFromEnv = (min: number, max: number) =>
     .transform(Number)
     .pipe(z.number().int().min(min).max(max));
 
+/** A setting left empty in a hosting panel counts as not set. */
+const optionalInt = (min: number, max: number) =>
+  z.preprocess((v) => (v === "" ? undefined : v), intFromEnv(min, max).optional());
+
 const schema = z.object({
-  BILLING_PRICE_CENTS: intFromEnv(1, 10_000_000),
-  BILLING_TRIAL_DAYS: intFromEnv(0, 365),
+  BILLING_PRICE_CENTS: optionalInt(1, 10_000_000),
+  BILLING_TRIAL_DAYS: optionalInt(0, 365),
   BILLING_GRACE_DAYS: intFromEnv(0, 365),
   BILLING_INVOICE_DUE_DAYS: intFromEnv(0, 120),
   // A percentage as people write it: 23, 13.5 or 9.25 (at most two decimals). Stored as basis points.
@@ -58,8 +64,9 @@ const schema = z.object({
 });
 
 export type BillingConfig = {
-  priceCents: number;
-  trialDays: number;
+  /** Environment fallback only; the saved platform setting wins (see resolveBillingSettings). */
+  priceCents: number | null;
+  trialDays: number | null;
   graceDays: number;
   invoiceDueDays: number;
   vatRateBp: number;
@@ -89,8 +96,8 @@ export function parseBillingConfig(env: Record<string, string | undefined>): Bil
   return {
     ok: true,
     config: {
-      priceCents: v.BILLING_PRICE_CENTS,
-      trialDays: v.BILLING_TRIAL_DAYS,
+      priceCents: v.BILLING_PRICE_CENTS ?? null,
+      trialDays: v.BILLING_TRIAL_DAYS ?? null,
       graceDays: v.BILLING_GRACE_DAYS,
       invoiceDueDays: v.BILLING_INVOICE_DUE_DAYS,
       vatRateBp: v.BILLING_VAT_RATE,
@@ -107,6 +114,26 @@ export function parseBillingConfig(env: Record<string, string | undefined>): Bil
 /** The configuration in force, or the reasons it is unusable. Read fresh so a restart is enough. */
 export function loadBillingConfig(): BillingConfigResult {
   return parseBillingConfig(process.env);
+}
+
+export type PlatformBillingSettings = { price_cents: number | null; trial_days: number };
+
+/**
+ * The price and trial length in force: the saved platform setting first, the environment value
+ * only when no price has been saved. Returns the reason instead of a price when there is none, so
+ * nobody is invoiced from a guess.
+ */
+export function resolveBillingSettings(
+  config: BillingConfig,
+  saved: PlatformBillingSettings | null,
+): { ok: true; priceCents: number; trialDays: number } | { ok: false; error: string } {
+  const priceCents = saved?.price_cents ?? config.priceCents;
+  const trialDays = saved?.trial_days ?? config.trialDays;
+  if (priceCents === null || priceCents === undefined)
+    return { ok: false, error: "no monthly price is set (Superadmin > Settings)" };
+  if (trialDays === null || trialDays === undefined)
+    return { ok: false, error: "no trial length is set (Superadmin > Settings)" };
+  return { ok: true, priceCents, trialDays };
 }
 
 /** IBAN in groups of four for reading aloud / typing. */

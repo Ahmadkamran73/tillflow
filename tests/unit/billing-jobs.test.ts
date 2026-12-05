@@ -13,12 +13,14 @@ const ops = {
   billingPendingEmails: vi.fn(),
   billingReminderClaim: vi.fn(),
   billingReminderRelease: vi.fn(),
+  billingSettings: vi.fn(),
 };
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/email", () => ({ sendMail: (m: unknown) => sendMail(m) }));
 vi.mock("@/lib/ops/db", () => ({
   billingCandidates: () => ops.billingCandidates(),
   billingEnsureSubscriptions: (...a: unknown[]) => ops.billingEnsureSubscriptions(...a),
+  billingSettings: (...a: unknown[]) => ops.billingSettings(...a),
   billingInvoiceContext: (...a: unknown[]) => ops.billingInvoiceContext(...a),
   billingIssueInvoice: (...a: unknown[]) => ops.billingIssueInvoice(...a),
   billingMarkEmailed: (...a: unknown[]) => ops.billingMarkEmailed(...a),
@@ -90,6 +92,7 @@ beforeEach(() => {
   Object.values(ops).forEach((m) => m.mockReset());
   sendMail.mockReset().mockResolvedValue("sent");
   ops.billingEnsureSubscriptions.mockResolvedValue(0);
+  ops.billingSettings.mockResolvedValue({ price_cents: null, trial_days: 14 });
   ops.billingCandidates.mockResolvedValue([]);
   ops.billingPendingEmails.mockResolvedValue([]);
   ops.billingOpenInvoices.mockResolvedValue([]);
@@ -116,6 +119,28 @@ describe("invoice job", () => {
     expect(ops.billingEnsureSubscriptions).not.toHaveBeenCalled();
     expect(ops.billingIssueInvoice).not.toHaveBeenCalled();
     expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("uses the price and trial saved by the admin over the environment values", async () => {
+    ops.billingSettings.mockResolvedValue({ price_cents: 5900, trial_days: 30 });
+    ops.billingCandidates.mockResolvedValue([candidate]);
+    ops.billingIssueInvoice.mockResolvedValue({
+      created: true,
+      id: INV,
+      invoice_no: 8,
+      payment_reference: "x",
+    });
+    await invoiceJob(new Date("2026-11-02T10:00:00Z"));
+    expect(ops.billingEnsureSubscriptions).toHaveBeenCalledWith(30, 5900);
+    expect(ops.billingIssueInvoice.mock.calls[0]![0]).toMatchObject({ amount_ex_vat_cents: 5900 });
+  });
+
+  it("invoices nobody when no price is saved and none is in the environment", async () => {
+    vi.stubEnv("BILLING_PRICE_CENTS", "");
+    ops.billingCandidates.mockResolvedValue([candidate]);
+    await invoiceJob(new Date("2026-11-02T10:00:00Z"));
+    expect(ops.billingEnsureSubscriptions).not.toHaveBeenCalled();
+    expect(ops.billingIssueInvoice).not.toHaveBeenCalled();
   });
 
   it("creates subscriptions with the configured trial and price, then invoices a finished trial", async () => {

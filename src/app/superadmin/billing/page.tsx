@@ -200,10 +200,7 @@ export default async function AdminBillingPage({
                           <details>
                             <summary className="inline-flex min-h-12 cursor-pointer items-center font-medium underline">
                               {t("admin.billing.unpause")}
-                              <span className="sr-only">
-                                {" "}
-                                {r.org_name}
-                              </span>
+                              <span className="sr-only"> {r.org_name}</span>
                             </summary>
                             <form
                               action={unpauseOrganisationAction}

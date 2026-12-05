@@ -4,7 +4,9 @@ import { bankTransferProvider } from "@/lib/billing/provider";
 import { checkReference } from "@/lib/billing/reference";
 import { nextPeriod } from "@/lib/billing/schedule";
 
-const config = (over: Partial<Record<string, string>> = {}): BillingConfig => {
+const config = (
+  over: Partial<Record<string, string>> = {},
+): BillingConfig & { priceCents: number } => {
   const r = parseBillingConfig({
     BILLING_PRICE_CENTS: "4900",
     BILLING_TRIAL_DAYS: "14",
@@ -19,11 +21,11 @@ const config = (over: Partial<Record<string, string>> = {}): BillingConfig => {
     ...over,
   });
   if (!r.ok) throw new Error(r.errors.join());
-  return r.config;
+  return { ...r.config, priceCents: r.config.priceCents ?? 4900 };
 };
 
 describe("invoice figures (bank transfer provider)", () => {
-  const draft = (c: BillingConfig, today = "2026-11-01") =>
+  const draft = (c: BillingConfig & { priceCents: number }, today = "2026-11-01") =>
     bankTransferProvider(c).draftInvoice({
       id: "id-1",
       orgId: "org-1",
