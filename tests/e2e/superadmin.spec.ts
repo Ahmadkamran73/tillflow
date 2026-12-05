@@ -149,6 +149,11 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
   await page.getByLabel("Monthly price, excluding VAT (euro)").fill("49.00");
   await page.getByLabel("Free trial length (days)").fill("21");
   await page.getByLabel("Reason for the change").fill("e2e launch price");
+  // Without the confirm box nothing is saved and the box is named as the problem.
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Tick the box to confirm")).toBeVisible();
+  await expect(page.getByLabel("Reason for the change")).toHaveValue("e2e launch price");
+  await page.getByLabel(/I understand this price applies/).check();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("Billing settings saved.")).toBeVisible();
   await expect(page.getByText("Now: €49.00 a month, 21-day trial.")).toBeVisible();
@@ -156,8 +161,15 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
   expect(saved).toEqual({ price_cents: 4900, trial_days: 21 });
   // A change with nothing new, or a bad price, saves nothing and says so.
   await page.getByLabel("Reason for the change").fill("same again");
+  await page.getByLabel(/I understand this price applies/).check();
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByText(/were not saved/)).toBeVisible();
+  await expect(page.getByText("Nothing changed")).toBeVisible();
+  await page.getByLabel("Monthly price, excluding VAT (euro)").fill("5000");
+  await page.getByLabel("Free trial length (days)").fill("");
+  await expect(page.getByLabel(/I understand this price applies/)).toBeChecked(); // kept after the last error
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Enter a price from 1.00")).toBeVisible();
+  await expect(page.getByLabel("Monthly price, excluding VAT (euro)")).toBeFocused();
   await sql`update platform_settings set price_cents = null, trial_days = 14`; // leave the shared database as found
 
   // Everything is in that business's audit log, attributed to the admin.

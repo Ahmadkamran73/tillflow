@@ -9,7 +9,7 @@ export const superadminEnIE = {
     "The monthly price and the free trial length for every business. A new price applies to invoices issued after you save it; invoices already issued never change. A new trial length applies to businesses that start a trial after you save it.",
   "superadmin.settings.price": "Monthly price, excluding VAT (euro)",
   "superadmin.settings.priceHint":
-    "For example 49.00. VAT is added on each invoice at the rate in the server settings.",
+    "From 1.00 to 1,000.00, for example 49.00. VAT is added on each invoice at the rate in the server settings.",
   "superadmin.settings.priceNotSet": "No price saved yet. Nobody is invoiced until you save one.",
   "superadmin.settings.trial": "Free trial length (days)",
   "superadmin.settings.trialHint": "0 to 365. The default is 14.",
@@ -17,8 +17,20 @@ export const superadminEnIE = {
   "superadmin.settings.noteHint": "5 to 300 characters. Kept in the change history.",
   "superadmin.settings.save": "Save settings",
   "superadmin.settings.saved": "Billing settings saved.",
-  "superadmin.settings.error":
-    "The settings were not saved. Check the price, the trial length and the reason, and that something changed.",
+  "superadmin.settings.error.summary": "The settings were not saved. Fix the field marked below.",
+  "superadmin.settings.error.price": "Enter a price from 1.00 to 1,000.00 euro, for example 49.00.",
+  "superadmin.settings.error.trialDays": "Enter a whole number of days from 0 to 365.",
+  "superadmin.settings.error.note": "Enter a reason of 5 to 300 characters.",
+  "superadmin.settings.error.confirm":
+    "Tick the box to confirm the new price applies to every business.",
+  "superadmin.settings.error.nochange":
+    "Nothing changed: the price and trial length are the same as now.",
+  "superadmin.settings.error.other": "The settings were not saved. Try again in a moment.",
+  "superadmin.settings.confirm":
+    "I understand this price applies to every business's next invoice, and issued invoices do not change.",
+  "superadmin.settings.saving": "Saving…",
+  "superadmin.settings.changedFrom": "from",
+  "superadmin.settings.changedTo": "to",
   "superadmin.settings.current": "Now: {price} a month, {days}-day trial.",
   "superadmin.settings.history": "Change history",
   "superadmin.settings.historyEmpty": "No changes yet.",

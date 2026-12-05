@@ -1,8 +1,4 @@
 import { z } from "zod";
-import { FocusMessage } from "@/components/back-office/focus-message";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -12,12 +8,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createSupabaseServerClient, requireSuperadmin } from "@/lib/auth";
-import { t, type MessageKey } from "@/lib/i18n";
+import type { Metadata } from "next";
+import { t } from "@/lib/i18n";
 import { centsToInput, formatCents } from "@/lib/money";
-import { saveBillingSettingsAction } from "@/lib/superadmin/actions";
-import { irishDay } from "@/lib/superadmin/format";
+import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: `${t("superadmin.settings.title")} · ${t("app.name")}` };
+
+const when = new Intl.DateTimeFormat("en-IE", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Dublin",
+});
 
 const settings = z.object({
   price_cents: z.number().int().nullable(),
@@ -34,20 +37,9 @@ const settings = z.object({
   ),
 });
 
-const RESULTS: Record<string, { key: MessageKey; ok: boolean }> = {
-  saved: { key: "superadmin.settings.saved", ok: true },
-  error: { key: "superadmin.settings.error", ok: false },
-};
-
 /** Platform admin only: the monthly price and the trial length. */
-export default async function BillingSettingsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ result?: string }>;
-}) {
+export default async function BillingSettingsPage() {
   await requireSuperadmin("/superadmin/settings");
-  const sp = await searchParams;
-  const result = sp.result ? RESULTS[sp.result] : undefined;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("admin_billing_settings");
   if (error) throw new Error("Could not load billing settings");
@@ -74,54 +66,10 @@ export default async function BillingSettingsPage({
         </p>
       </div>
 
-      <FocusMessage message={result ? t(result.key) : ""} urgent={!!result && !result.ok} />
-
-      <form action={saveBillingSettingsAction} className="flex max-w-sm flex-col gap-2">
-        <Label htmlFor="price">{t("superadmin.settings.price")}</Label>
-        <Input
-          id="price"
-          name="price"
-          inputMode="decimal"
-          required
-          defaultValue={s.price_cents === null ? "" : centsToInput(s.price_cents)}
-          aria-describedby="price-hint"
-          className="h-12"
-        />
-        <p id="price-hint" className="text-muted-foreground text-xs">
-          {t("superadmin.settings.priceHint")}
-        </p>
-        <Label htmlFor="trialDays">{t("superadmin.settings.trial")}</Label>
-        <Input
-          id="trialDays"
-          name="trialDays"
-          type="number"
-          min={0}
-          max={365}
-          required
-          defaultValue={s.trial_days}
-          aria-describedby="trial-hint"
-          className="h-12"
-        />
-        <p id="trial-hint" className="text-muted-foreground text-xs">
-          {t("superadmin.settings.trialHint")}
-        </p>
-        <Label htmlFor="note">{t("superadmin.settings.note")}</Label>
-        <Input
-          id="note"
-          name="note"
-          required
-          minLength={5}
-          maxLength={300}
-          aria-describedby="note-hint"
-          className="h-12"
-        />
-        <p id="note-hint" className="text-muted-foreground text-xs">
-          {t("superadmin.settings.noteHint")}
-        </p>
-        <Button type="submit" className="h-12 px-5">
-          {t("superadmin.settings.save")}
-        </Button>
-      </form>
+      <SettingsForm
+        price={s.price_cents === null ? "" : centsToInput(s.price_cents)}
+        trialDays={String(s.trial_days)}
+      />
 
       <section aria-labelledby="history" className="flex flex-col gap-2">
         <h2 id="history" className="text-heading font-semibold">
@@ -134,7 +82,7 @@ export default async function BillingSettingsPage({
             className="surface-panel overflow-x-auto"
             role="region"
             tabIndex={0}
-            aria-label={t("superadmin.settings.history")}
+            aria-label={`${t("superadmin.settings.history")}, scrollable`}
           >
             <Table>
               <caption className="sr-only">{t("superadmin.settings.history")}</caption>
@@ -148,13 +96,23 @@ export default async function BillingSettingsPage({
               </TableHeader>
               <TableBody>
                 {s.history.map((h) => (
-                  <TableRow key={h.changed_at}>
-                    <TableCell>{irishDay(h.changed_at, unset)}</TableCell>
+                  <TableRow key={`${h.changed_at}-${h.new_price_cents}-${h.new_trial_days}`}>
+                    <TableHead scope="row" className="font-normal">
+                      {when.format(new Date(h.changed_at))}
+                    </TableHead>
                     <TableCell className="font-mono tabular-nums">
-                      {price(h.old_price_cents)} → {formatCents(h.new_price_cents)}
+                      <span className="sr-only">{t("superadmin.settings.changedFrom")} </span>
+                      {price(h.old_price_cents)}
+                      <span aria-hidden> → </span>
+                      <span className="sr-only"> {t("superadmin.settings.changedTo")} </span>
+                      {formatCents(h.new_price_cents)}
                     </TableCell>
                     <TableCell className="font-mono tabular-nums">
-                      {h.old_trial_days} → {h.new_trial_days}
+                      <span className="sr-only">{t("superadmin.settings.changedFrom")} </span>
+                      {h.old_trial_days}
+                      <span aria-hidden> → </span>
+                      <span className="sr-only"> {t("superadmin.settings.changedTo")} </span>
+                      {h.new_trial_days}
                     </TableCell>
                     <TableCell>{h.note}</TableCell>
                   </TableRow>

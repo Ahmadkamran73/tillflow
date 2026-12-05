@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient, requireSuperadmin } from "@/lib/auth";
@@ -81,42 +82,66 @@ export async function unpauseFromOrgAction(formData: FormData): Promise<void> {
   return back(id, "unpaused");
 }
 
+export type SettingsField = "price" | "trialDays" | "note" | "confirm" | "nochange" | "other";
+export type SettingsState = {
+  /** Counts submissions, so a repeated result is announced again. */
+  n: number;
+  status: "idle" | "saved" | "error";
+  field?: SettingsField;
+  values: { price: string; trialDays: string; note: string };
+};
+
 /**
  * The monthly price and trial length (migration 0064). Same checks as the actions above; the
  * price is typed in euro, parsed to integer cents by the money library, never by float maths.
+ * Returns a state (not a redirect) so the form keeps what was typed and names the field at fault.
  */
-export async function saveBillingSettingsAction(formData: FormData): Promise<void> {
-  const back = (result: string): never => redirect(`/superadmin/settings?result=${result}`);
+export async function saveBillingSettingsAction(
+  prev: SettingsState,
+  formData: FormData,
+): Promise<SettingsState> {
   const { user } = await requireSuperadmin("/superadmin/settings");
-  const limit = await rateLimit("superadmin", user.id);
-  if (!limit.allowed) return back("error");
-  const priceCents = parseCents(String(formData.get("price") ?? ""));
-  const parsed = z
-    .object({
-      priceCents: z.number().int().min(1).max(10_000_000),
-      trialDays: z.coerce.number().int().min(0).max(365),
-      note,
-    })
-    .safeParse({
-      priceCents,
-      trialDays: formData.get("trialDays"),
-      note: formData.get("note"),
-    });
-  if (!parsed.success) return back("error");
+  const text = (k: string) => (typeof formData.get(k) === "string" ? String(formData.get(k)) : "");
+  const values = { price: text("price"), trialDays: text("trialDays"), note: text("note") };
+  const fail = (field: SettingsField): SettingsState => ({
+    n: prev.n + 1,
+    status: "error",
+    field,
+    values,
+  });
+  if (!(await rateLimit("superadmin", user.id)).allowed) return fail("other");
+
+  const priceCents = parseCents(values.price);
+  if (priceCents === null || priceCents < 100 || priceCents > 100_000) return fail("price");
+  // Whole days only; an empty or missing field is an error, never 0.
+  if (!/^\d{1,3}$/.test(values.trialDays.trim()) || Number(values.trialDays) > 365) {
+    return fail("trialDays");
+  }
+  const noteOk = note.safeParse(values.note);
+  if (!noteOk.success) return fail("note");
+  if (formData.get("confirm") !== "on") return fail("confirm");
+
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.rpc("admin_set_billing_settings", {
-    p_price_cents: parsed.data.priceCents,
-    p_trial_days: parsed.data.trialDays,
-    p_note: parsed.data.note,
+    p_price_cents: priceCents,
+    p_trial_days: Number(values.trialDays),
+    p_note: noteOk.data,
   });
   if (error) {
+    // The function's messages are fixed text (they never echo the note).
+    if (error.code === "22023" && error.message === "nothing changed") return fail("nochange");
     if (error.code !== "22023" && error.code !== "42501") {
       await reportError(new Error(`admin_set_billing_settings failed: ${error.code}`), {
         source: "server",
         route: "superadmin",
       });
     }
-    return back("error");
+    return fail("other");
   }
-  return back("saved");
+  revalidatePath("/superadmin/settings");
+  return {
+    n: prev.n + 1,
+    status: "saved",
+    values: { price: values.price, trialDays: values.trialDays, note: "" },
+  };
 }

@@ -78,8 +78,9 @@ begin
   if not (select app.is_platform_admin()) then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  if p_price_cents is null or p_price_cents < 1 or p_price_cents > 10000000 then
-    raise exception 'price must be between 1 cent and 100,000 euro' using errcode = '22023';
+  -- A sanity range (1 to 1,000 euro a month): one typo reaches every business within the hour.
+  if p_price_cents is null or p_price_cents < 100 or p_price_cents > 100000 then
+    raise exception 'price must be between 1 and 1,000 euro' using errcode = '22023';
   end if;
   if p_trial_days is null or p_trial_days < 0 or p_trial_days > 365 then
     raise exception 'trial must be 0 to 365 days' using errcode = '22023';

@@ -114,7 +114,8 @@ describe("platform billing settings (migration 0064)", () => {
       const admin = await makeAdmin(ctx);
       const bad = [
         "(0, 14, 'free is not allowed')",
-        "(10000001, 14, 'far too dear')",
+        "(99, 14, 'under one euro')",
+        "(100001, 14, 'over a thousand euro')",
         "(4900, -1, 'negative trial')",
         "(4900, 366, 'trial too long')",
         "(4900, 14, 'abc')",
