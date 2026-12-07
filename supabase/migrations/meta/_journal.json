@@ -239,6 +239,13 @@
       "when": 1796307449651,
       "tag": "0060_account_closures",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796469521056,
+      "tag": "0063_platform_settings",
+      "breakpoints": true
     }
   ]
 }

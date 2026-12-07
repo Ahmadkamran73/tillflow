@@ -544,6 +544,16 @@ export type BillingCandidate = {
   last_period_start: string | null;
 };
 
+/** The saved platform price and trial length (migration 0064). Price is null until one is saved. */
+export async function billingSettings(): Promise<{
+  price_cents: number | null;
+  trial_days: number;
+} | null> {
+  const [row] = await db()<{ s: { price_cents: number | null; trial_days: number } | null }[]>`
+    select ops.billing_settings() as s`;
+  return row?.s ?? null;
+}
+
 /** Gives every business without a subscription a trial one; returns how many were created. */
 export async function billingEnsureSubscriptions(trialDays: number, priceCents: number) {
   const [row] = await db()<{ n: number }[]>`
