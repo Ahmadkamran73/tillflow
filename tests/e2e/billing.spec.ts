@@ -2,7 +2,7 @@ import { expect, test, request as pwRequest } from "@playwright/test";
 import { config } from "dotenv";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { makeReference } from "../../src/lib/billing/reference";
+import { issueInvoice } from "./fixtures";
 import {
   hydrated,
   openDashboard,
@@ -30,29 +30,6 @@ test.use({
 test.setTimeout(240_000);
 
 const today = () => new Date().toISOString().slice(0, 10);
-
-async function issueInvoice(orgId: string) {
-  await sql`insert into subscriptions (id, org_id, status, price_cents)
-            values (${randomUUID()}, ${orgId}, 'trial', 4900) on conflict (org_id) do nothing`;
-  const reference = makeReference("1126");
-  const figures = {
-    id: randomUUID(),
-    org_id: orgId,
-    period_start: "2026-11-01",
-    period_end: "2026-12-01",
-    amount_ex_vat_cents: 4900,
-    vat_rate_bp: 2300,
-    vat_cents: 1127,
-    total_cents: 6027,
-    due_on: "2099-01-01",
-    payment_reference: reference,
-    supplier_name: "Tillflow Test Ltd",
-    supplier_address: "1 Test Street, Dublin",
-    supplier_vat_number: "IE1234567FA",
-  };
-  const [row] = await sql`select ops.billing_issue_invoice(${sql.json(figures)}) as r`;
-  return { reference, id: figures.id, no: (row!.r as { invoice_no: number }).invoice_no };
-}
 
 test("an owner sees the invoice and the payment reference, copies it and downloads the PDF", async ({
   page,

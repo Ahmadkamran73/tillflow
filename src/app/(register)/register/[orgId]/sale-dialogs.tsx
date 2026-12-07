@@ -10,7 +10,7 @@ import { invoiceInput, type InvoiceInput } from "@/lib/register/invoice";
 import type { PrinterSettings } from "@/lib/register/print";
 import { LOCAL_BRIDGE } from "@/lib/register/print/bridge";
 import { chooseUsbPrinter, usbSupported } from "@/lib/register/print/usb";
-import { Cancel, Modal } from "./dialogs";
+import { Cancel, LiveStatus, Modal } from "./dialogs";
 
 export function DoneDialog({
   change,
@@ -37,13 +37,14 @@ export function DoneDialog({
 }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title={t("register.complete")} onClose={() => {}}>
-      <p role="status" className="text-heading font-semibold tabular-nums">
-        {t("register.change", { amount: formatCents(change) })}
-      </p>
-      <p role="status" className="text-muted-foreground text-sm">
-        {status}
-      </p>
+    // The change is the dialog's description, so it is read out with the title as the dialog opens.
+    <Modal
+      title={t("register.complete")}
+      description={t("register.change", { amount: formatCents(change) })}
+      descriptionClassName="text-foreground text-heading font-semibold tabular-nums"
+      onClose={() => {}}
+    >
+      <LiveStatus text={status} className="text-muted-foreground text-sm" />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Button type="button" size="touch" variant="outline" onClick={onPrint}>
           <PrinterIcon aria-hidden /> {t("register.printAgain")}
@@ -79,7 +80,7 @@ export function DoneDialog({
           </Button>
         )}
       </div>
-      <Button type="button" size="pay" autoFocus onClick={onNewSale}>
+      <Button type="button" size="pay" autoFocus data-first-focus onClick={onNewSale}>
         {t("register.newSale")}
       </Button>
     </Modal>

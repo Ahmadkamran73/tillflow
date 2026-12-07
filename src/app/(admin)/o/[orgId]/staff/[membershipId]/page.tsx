@@ -1,3 +1,4 @@
+import { FocusHeading, FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,18 +53,7 @@ export default async function ManageStaffPage({
       </h1>
       <p className="max-w-prose text-sm">{t("staff.setPinBody", { name })}</p>
 
-      {error && !confirming && (
-        <p
-          key={n}
-          id="staff-error"
-          role="alert"
-          tabIndex={-1}
-          autoFocus
-          className="text-destructive text-sm"
-        >
-          {t(error)}
-        </p>
-      )}
+      {error && !confirming && <FocusMessage key={n} id="staff-error" message={t(error)} urgent />}
 
       <form action={setMemberPinAction} className="flex flex-col gap-4">
         <input type="hidden" name="orgId" value={orgId} />
@@ -78,21 +68,16 @@ export default async function ManageStaffPage({
       </form>
 
       <section aria-labelledby="remove-heading" className="surface-panel flex flex-col gap-3 p-5">
-        <h2
+        <FocusHeading
           id="remove-heading"
-          tabIndex={-1}
-          autoFocus={confirming}
+          focus={confirming}
           className="text-heading font-semibold outline-none"
         >
           {t("staff.removeTitle")}
-        </h2>
+        </FocusHeading>
         {confirming ? (
           <>
-            {error && (
-              <p key={n} role="alert" className="text-destructive text-sm">
-                {t(error)}
-              </p>
-            )}
+            {error && <FocusMessage key={n} message={t(error)} urgent />}
             <p className="text-sm">{t("staff.removeConfirm", { name })}</p>
             <div className="flex flex-wrap gap-3">
               <form action={removeTillStaffAction}>

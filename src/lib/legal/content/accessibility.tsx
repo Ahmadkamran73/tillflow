@@ -32,6 +32,14 @@ export function Accessibility() {
           are checking.
         </li>
         <li>
+          On some forms an error message is not yet tied to the field it is about, and a few changes
+          on screen may not be announced by a screen reader.
+        </li>
+        <li>
+          On the till, some buttons that cannot be used at that moment do not look different, and on
+          a short or heavily zoomed screen the Pay button may be partly out of view.
+        </li>
+        <li>
           Receipt and kitchen-ticket printing depend on the shop&apos;s printer and are outside the
           web page.
         </li>

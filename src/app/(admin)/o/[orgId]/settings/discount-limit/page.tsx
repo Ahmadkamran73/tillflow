@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -36,14 +37,11 @@ export default async function DiscountLimitPage({
       <p className="text-muted-foreground max-w-prose text-sm">{t("discountLimit.body")}</p>
 
       {message && (
-        <p
-          role={message.ok ? "status" : "alert"}
-          tabIndex={-1}
-          autoFocus
-          className={message.ok ? "rounded-lg border p-3 text-sm" : "text-destructive text-sm"}
-        >
-          {t(message.key)}
-        </p>
+        <FocusMessage
+          message={t(message.key)}
+          urgent={!message.ok}
+          className={message.ok ? "rounded-lg border p-3" : ""}
+        />
       )}
 
       <form action={setDiscountLimitAction} className="flex flex-wrap items-end gap-3">

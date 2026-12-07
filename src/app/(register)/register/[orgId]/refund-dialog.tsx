@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftIcon, CheckIcon, MinusIcon, PlusIcon, ScanLineIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +46,7 @@ import { useScanner } from "@/lib/register/use-scanner";
 import { availableOf, isServiceLine, type SaleDetail } from "@/lib/sync/refund-detail";
 import { priceRefundLines, type RefundPick } from "@/lib/sync/refund-price";
 import { refundReasonCodes, type RefundReasonCode } from "@/lib/sync/refund-protocol";
-import { Cancel, Modal } from "./dialogs";
+import { Cancel, LiveStatus, Modal } from "./dialogs";
 import { OverrideDialog } from "./override-dialog";
 import type { TenderOption } from "./tender-dialog";
 
@@ -64,15 +64,15 @@ export function RefundDoneDialog({
 }) {
   const out = refund.legs.reduce((n, l) => n + l.amountCents, 0);
   return (
+    // The amount to hand back is the dialog's description: read out as the dialog opens.
     <Modal
       title={t(refund.kind === "void" ? "refund.doneVoid" : "refund.done")}
+      description={
+        out > 0 ? t("refund.doneAmount", { amount: formatCents(out) }) : t("refund.doneNothing")
+      }
+      descriptionClassName="text-foreground text-heading font-semibold tabular-nums"
       onClose={() => {}}
     >
-      <p role="status" className="text-heading font-semibold tabular-nums">
-        {out > 0
-          ? t("refund.doneAmount", { amount: formatCents(out) })
-          : t("refund.doneNothing")}
-      </p>
       {refund.legs.length > 0 && (
         <ul className="flex flex-col gap-1">
           {refund.legs.map((l) => (
@@ -83,15 +83,13 @@ export function RefundDoneDialog({
           ))}
         </ul>
       )}
-      <p role="status" className="text-muted-foreground text-sm">
-        {status}
-      </p>
+      <LiveStatus text={status} className="text-muted-foreground text-sm" />
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" size="touch" variant="outline" onClick={onPrint}>
           {t("refund.printAgain")}
         </Button>
         {/* Focus starts here, not on "Print again": a committing screen must not reprint by accident. */}
-        <Button type="button" size="touch" autoFocus onClick={onNewSale}>
+        <Button type="button" size="touch" autoFocus data-first-focus onClick={onNewSale}>
           {t("refund.newSale")}
         </Button>
       </div>
@@ -194,16 +192,21 @@ export function RefundDialog({
 
   // The window's content changes in place from step to step, so the focused button disappears:
   // put focus on the new step's heading, which a screen reader then reads out.
+  const moved = useRef(false);
   useEffect(() => {
-    if (step === "find" || step === "approve") return;
-    const frame = requestAnimationFrame(() => {
+    // "find" is skipped only when the window first opens, not when Back returns to it.
+    if (step === "approve" || (step === "find" && !moved.current)) return;
+    moved.current = true;
+    // Not a frame but a short wait: the dialog moves focus to itself when the pressed button goes,
+    // and the heading has to come after that.
+    const timer = setTimeout(() => {
       const heading = document.querySelector<HTMLElement>(
         '[role="dialog"] [data-slot="dialog-title"]',
       );
       heading?.setAttribute("tabindex", "-1");
       heading?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
+    }, 100);
+    return () => clearTimeout(timer);
   }, [step]);
   const [payError, setPayError] = useState("");
 
@@ -402,8 +405,7 @@ export function RefundDialog({
   function startPay() {
     if (!detail || !priced?.ok) return;
     const legs = suggestRefundLegs(priced.totals.total, available, { roundCash, credit });
-    const amount = (m: "card") =>
-      centsToInput(legs.find((l) => l.method === m)?.amount ?? 0);
+    const amount = (m: "card") => centsToInput(legs.find((l) => l.method === m)?.amount ?? 0);
     const originalTip = detail.payments.reduce((n, p) => n + (p.method === "card" ? p.tip : 0), 0);
     setPay({
       card: amount("card") === "0.00" ? "" : amount("card"),
@@ -424,7 +426,9 @@ export function RefundDialog({
   const legs: RefundLeg[] = [];
   if (cardCents > 0) legs.push({ method: "card", amount: cardCents, tip: tipCents });
   if (cashCents > 0) legs.push({ method: "cash", amount: cashCents });
-  const settlement = pay && priced?.ok ? settleRefund(total, legs, available, {
+  const settlement =
+    pay && priced?.ok
+      ? settleRefund(total, legs, available, {
           roundCash,
           credit,
           cashSlack: 2 * (1 + detail!.refunded.cash_refunds),
@@ -432,7 +436,8 @@ export function RefundDialog({
       : null;
 
   const needsManager =
-    refundNeedsOverride(total + (detail?.refunded.value ?? 0), refundLimitCents, role) || (kind === "void" && role === "cashier");
+    refundNeedsOverride(total + (detail?.refunded.value ?? 0), refundLimitCents, role) ||
+    (kind === "void" && role === "cashier");
 
   function labelOf(options: TenderOption[], id: string | null, fallback: string) {
     return options.find((o) => o.id === id)?.label ?? fallback;
@@ -547,7 +552,7 @@ export function RefundDialog({
       }).format(new Date(d.sale.completed_at)),
     });
 
-  const SaleButton = ({ d }: { d: SaleDetail }) => (
+  const saleButton = (d: SaleDetail) => (
     <Button
       type="button"
       size="touch"
@@ -626,9 +631,7 @@ export function RefundDialog({
             aria-label={t("refund.findTitle")}
           >
             {found.map((d) => (
-              <li key={d.sale.id}>
-                <SaleButton d={d} />
-              </li>
+              <li key={d.sale.id}>{saleButton(d)}</li>
             ))}
           </ul>
         )}
@@ -638,9 +641,7 @@ export function RefundDialog({
         ) : (
           <ul className="flex max-h-[28dvh] flex-col gap-2 overflow-y-auto">
             {recent.map((d) => (
-              <li key={d.sale.id}>
-                <SaleButton d={d} />
-              </li>
+              <li key={d.sale.id}>{saleButton(d)}</li>
             ))}
           </ul>
         )}
@@ -701,8 +702,9 @@ export function RefundDialog({
                         size="icon-touch"
                         variant="outline"
                         aria-label={t("refund.more", { name: l.name })}
-                        disabled={qty >= left}
-                        onClick={() => setQty(l.line_no, qty + 1, left)}
+                        aria-disabled={qty >= left}
+                        className="aria-disabled:opacity-50"
+                        onClick={() => qty < left && setQty(l.line_no, qty + 1, left)}
                       >
                         <PlusIcon aria-hidden />
                       </Button>

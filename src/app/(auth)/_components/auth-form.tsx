@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useActionState, useEffect, useRef, useState } from "react";
+import { FocusMessage } from "@/components/back-office/focus-message";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -67,9 +68,11 @@ export function AuthForm({ action, fields, submitLabel, hidden, checkboxes }: Pr
 
   if (state.ok) {
     return (
-      <p role="status" tabIndex={-1} className="rounded-lg border p-3 text-sm">
-        {state.message}
-      </p>
+      <FocusMessage
+        message={state.message ?? ""}
+        urgent={false}
+        className="rounded-lg border p-3"
+      />
     );
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckIcon } from "lucide-react";
-import { useState } from "react";
+import { CheckIcon, ClockIcon } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,28 +17,106 @@ import type { LineModifier } from "@/lib/register/cart";
 
 // Register dialogs. The default close button is under 48 px, so each dialog has its own Cancel.
 
+/** Set shortly before the till locks itself; `stay` restarts the idle time. */
+export const IdleWarningContext = createContext<{ warning: boolean; stay: () => void }>({
+  warning: false,
+  stay: () => {},
+});
+
+/**
+ * "The till locks soon" (WCAG 2.2.1). Any tap or key already restarts the idle time; the button is
+ * for assistive technology that activates without either. It is positioned over the screen, never
+ * in the flow, so that it can vanish on touch-down without moving what is under the finger.
+ */
+export function IdleNotice({ className }: { className: string }) {
+  const { warning, stay } = useContext(IdleWarningContext);
+  if (!warning) return null;
+  return (
+    <div
+      role="alert"
+      className={`border-warning bg-warning text-warning-foreground z-30 flex items-center gap-2 rounded-lg border-2 p-2 text-sm font-semibold shadow-lg ${className}`}
+    >
+      <ClockIcon aria-hidden className="size-5 shrink-0" />
+      <span className="flex-1">{t("lock.warning")}</span>
+      <Button
+        type="button"
+        size="touch"
+        variant="outline"
+        className="text-foreground"
+        onClick={stay}
+      >
+        {t("lock.stay")}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * A status message inside a dialog. A live region that is already filled when it appears is often
+ * not announced, so it appears empty and is filled a moment later.
+ */
+export function LiveStatus({
+  text,
+  className,
+  delayMs = 150,
+}: {
+  text: string;
+  className?: string;
+  delayMs?: number;
+}) {
+  const [shown, setShown] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(text), delayMs);
+    return () => clearTimeout(timer);
+  }, [text, delayMs]);
+  return (
+    <p role="status" className={className}>
+      {shown}
+    </p>
+  );
+}
+
 export function Modal({
   title,
   description,
+  descriptionClassName,
   onClose,
   children,
 }: {
   title: string;
   description?: string;
+  descriptionClassName?: string;
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  // When one window replaces another (payment, then "Sale complete") the closing one hands focus
+  // back to the button behind the new one. Take it back, to the control marked `data-first-focus`.
+  const popup = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const box = popup.current;
+      if (box && !box.contains(document.activeElement))
+        (box.querySelector<HTMLElement>("[data-first-focus]") ?? box).focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
+        ref={popup}
         className="surface-solid max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle className="text-heading">{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          {description && (
+            <DialogDescription className={descriptionClassName}>{description}</DialogDescription>
+          )}
         </DialogHeader>
         {children}
+        <div className="sticky bottom-0 -mt-4 h-0">
+          <IdleNotice className="absolute inset-x-0 bottom-0" />
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -37,6 +37,7 @@ export function TenderDialog({
   tipsAllowed,
   roundCash,
   initial,
+  hint,
   onChange,
   onComplete,
   onClose,
@@ -49,9 +50,12 @@ export function TenderDialog({
   roundCash: boolean;
   /** Payments already taken for this same cart (restored after a reload). */
   initial: LocalTender[];
+  /** Said with the title, e.g. each person's share of an evenly split bill. */
+  hint?: string;
   /** Called whenever the list changes, so it can be kept across a reload. */
   onChange: (tenders: LocalTender[]) => void;
-  onComplete: (tenders: LocalTender[]) => void;
+  /** Resolves to false when the sale could not be saved on this device. */
+  onComplete: (tenders: LocalTender[]) => Promise<boolean | void>;
   onClose: () => void;
 }) {
   const [tenders, setTenders] = useState<LocalTender[]>(initial);
@@ -63,6 +67,10 @@ export function TenderDialog({
   // Which field the error belongs to, so only that field is marked invalid and gets focus.
   const [errorField, setErrorField] = useState<"amount" | "reference" | "tip">("amount");
   const [note, setNote] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
+  // A second tap while the sale is being saved and printed must not record it twice.
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDListElement>(null);
   const seen = useRef(initial.length);
@@ -84,6 +92,7 @@ export function TenderDialog({
   function choose(o: TenderOption) {
     setPanel(o);
     setError("");
+    setSaveFailed(false);
     setReference("");
     setTip("");
     setAmount(o.method === "cash" ? "" : centsToInput(left));
@@ -101,6 +110,24 @@ export function TenderDialog({
   useEffect(() => {
     if (error) document.getElementById(`tender-${errorField}`)?.focus();
   }, [error, errorField]);
+
+  async function complete(list: LocalTender[]) {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setSaveFailed(false);
+    try {
+      if ((await onComplete(list)) === false) {
+        // Nothing was recorded: the cash comes off again so that it can be taken a second time.
+        setTenders((ts) => ts.filter((x) => x.method !== "cash"));
+        setPanel(null);
+        setSaveFailed(true);
+      }
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
 
   const add = (line: Omit<LocalTender, "id">) => {
     setTenders((ts) => [...ts, { id: uuidv7(), ...line }]);
@@ -135,6 +162,7 @@ export function TenderDialog({
   }
 
   function takeCash(o: TenderOption, cents: number | null) {
+    if (saving.current) return;
     const cashDue = cashDueOf(left, roundCash);
     if (cents === null || cents <= 0 || cents < cashDue)
       return fail(t("tender.cashShort", { amount: formatCents(cashDue) }));
@@ -152,12 +180,13 @@ export function TenderDialog({
     if (!settleTenders(total, next.map(toLine), { roundCash }).ok)
       return fail(t("tender.cashShort", { amount: formatCents(cashDue) }));
     setTenders(next);
-    onComplete(next);
+    void complete(next);
   }
 
   function remove(x: LocalTender) {
     setTenders((ts) => ts.filter((y) => y.id !== x.id));
     setError("");
+    setSaveFailed(false);
     setNote(
       x.method === "card"
         ? t("tender.removedCard", { label: x.label })
@@ -170,7 +199,7 @@ export function TenderDialog({
   const offered = options.filter((o) => (o.method === "cash" ? !hasCash && left > 0 : left > 0));
 
   return (
-    <Modal title={t("register.tenderTitle")} onClose={onClose}>
+    <Modal title={t("register.tenderTitle")} description={hint} onClose={onClose}>
       <dl
         ref={summaryRef}
         tabIndex={-1}
@@ -216,18 +245,18 @@ export function TenderDialog({
               </span>
               {/* Exchange credit belongs to a refund already saved: it cannot be taken off here. */}
               {x.method !== "exchange" && (
-              <Button
-                type="button"
-                size="touch"
-                variant="outline"
-                onClick={() => remove(x)}
-                aria-label={t("tender.remove", {
-                  label: x.label,
-                  amount: formatCents(x.amountCents),
-                })}
-              >
-                <Trash2Icon aria-hidden /> {t("tender.removeShort")}
-              </Button>
+                <Button
+                  type="button"
+                  size="touch"
+                  variant="outline"
+                  onClick={() => remove(x)}
+                  aria-label={t("tender.remove", {
+                    label: x.label,
+                    amount: formatCents(x.amountCents),
+                  })}
+                >
+                  <Trash2Icon aria-hidden /> {t("tender.removeShort")}
+                </Button>
               )}
             </li>
           ))}
@@ -390,6 +419,15 @@ export function TenderDialog({
         </p>
       )}
 
+      {saveFailed && (
+        <p role="alert" className="text-destructive text-sm font-semibold">
+          {t("register.saveFailed")}
+        </p>
+      )}
+      <p role="status" className="sr-only">
+        {busy ? t("tender.saving") : ""}
+      </p>
+
       {!settlement.ok && (
         <p id="tender-finish-hint" className="text-muted-foreground text-sm">
           {t("tender.finishHint", { amount: formatCents(settlement.balance) })}
@@ -400,10 +438,10 @@ export function TenderDialog({
         <Button
           type="button"
           size="touch"
-          aria-disabled={!settlement.ok}
+          aria-disabled={!settlement.ok || busy}
           aria-describedby={settlement.ok ? undefined : "tender-finish-hint"}
           className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-          onClick={() => settlement.ok && onComplete(tenders)}
+          onClick={() => settlement.ok && void complete(tenders)}
         >
           {t("register.completeSale")}
         </Button>

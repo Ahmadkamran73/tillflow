@@ -280,6 +280,16 @@ test("a partial refund returns the service charge pro rata, at the item's rate",
   await page.getByRole("button", { name: "Open table", exact: true }).click();
   await page.getByRole("button", { name: /^Steak/ }).click();
   await page.getByRole("button", { name: /^Steak/ }).click();
+
+  // Split evenly: each share is said in the payment window itself, where it is needed.
+  await page.getByRole("button", { name: "Bill", exact: true }).click();
+  await page.getByRole("button", { name: "Evenly", exact: true }).click();
+  await expect(page.getByRole("button", { name: "One payer more" })).toBeVisible();
+  await page.getByRole("button", { name: "Pay evenly" }).click();
+  const takePayment = page.getByRole("dialog", { name: "Take payment" });
+  await expect(takePayment).toHaveAccessibleDescription(/^Each pays €22\.00/);
+  await takePayment.getByRole("button", { name: "Cancel" }).click();
+
   await page.getByRole("button", { name: "Pay €44.00" }).first().click();
   await page.getByRole("button", { name: "Card", exact: true }).click();
   await page.getByRole("button", { name: "Approved on terminal" }).click();

@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BusinessTypeCards } from "@/components/back-office/business-type-cards";
@@ -31,13 +32,13 @@ export default async function BusinessTypePage({
         {t("settings.businessTypeBody")}
       </p>
       {result === "saved" ? (
-        <p role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t("settings.saved")}
-        </p>
+        <FocusMessage
+          message={t("settings.saved")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
       ) : result ? (
-        <p role="alert" tabIndex={-1} autoFocus className="text-destructive text-sm">
-          {t("settings.error")}
-        </p>
+        <FocusMessage message={t("settings.error")} urgent />
       ) : null}
       <form action={setBusinessTypeAction} className="flex flex-col gap-4">
         <input type="hidden" name="orgId" value={orgId} />
