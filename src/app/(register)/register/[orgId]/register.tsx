@@ -833,6 +833,8 @@ export function Register({ orgId }: { orgId: string }) {
 
   /** Keeps (or clears) the payments taken so far for this exact cart. */
   function saveDraft(tenders: LocalTender[]) {
+    // The window is rebuilt from this after the till locks, so it must keep up with the list.
+    setDraft(tenders);
     if (!db) return;
     if (tenders.length === 0) void db.meta.delete("tenderDraft");
     else
@@ -864,7 +866,19 @@ export function Register({ orgId }: { orgId: string }) {
     setDialog({ kind: "tender", hint });
   }
 
+  // Held here, not in the payment window: the window can be rebuilt while a sale is being saved.
+  const tendering = useRef(false);
   async function tender(tenders: LocalTender[]) {
+    if (tendering.current) return;
+    tendering.current = true;
+    try {
+      return await recordSale(tenders);
+    } finally {
+      tendering.current = false;
+    }
+  }
+
+  async function recordSale(tenders: LocalTender[]) {
     if (!db || !till || !priced || !ctx || !data?.org) return;
     // The sale is stamped with the real time: if the day changed since the cart was priced, the
     // amount may differ, so show the new amount instead of taking cash against the old one.
@@ -919,28 +933,47 @@ export function Register({ orgId }: { orgId: string }) {
       return false; // the tender window shows it too: this pane is behind it
     }
     if (exchangeDraft) setExchangeDraft(null); // spent: completeSale cleared it from IndexedDB
-    if (exchangeRefund) {
-      await printRefund(
-        exchangeRefund,
-        exchangeRefund.legs.some((l) => l.method === "cash"),
-      );
+    // The sale is recorded. Nothing below may leave the payment window open to record it again.
+    let tableOpen = false;
+    if (activeTab) {
+      try {
+        await closeTab(db, activeTab, { cashierUserId: cashier.userId });
+      } catch {
+        tableOpen = true;
+      }
     }
-    // The tickets go first: the kitchen can start while the receipt prints. A tab sent its items
-    // as it went; anything still unsent when the bill is paid goes now, so nothing is missed.
-    if (activeTab) await closeTab(db, activeTab, { cashierUserId: cashier.userId });
-    const unsent = sale.cart.lines.filter((l) => !l.sentAt);
-    const ticketStatus = activeTab
-      ? unsent.length
-        ? await printTicketSet({
-            cart: { ...sale.cart, lines: unsent },
-            number: t("tab.ticketTable", { name: activeTab.tableName }),
-            at: sale.completedAt,
-          })
-        : ""
-      : await printTickets(sale);
-    // The drawer opens with the receipt only when cash was taken.
-    const status =
-      `${t("register.saved")} ${await print(sale, { kick: tenders.some((x) => x.method === "cash") })} ${ticketStatus}`.trim();
+    let printed: string;
+    try {
+      if (exchangeRefund) {
+        await printRefund(
+          exchangeRefund,
+          exchangeRefund.legs.some((l) => l.method === "cash"),
+        );
+      }
+      // The tickets go first: the kitchen can start while the receipt prints. A tab sent its items
+      // as it went; anything still unsent when the bill is paid goes now, so nothing is missed.
+      const unsent = sale.cart.lines.filter((l) => !l.sentAt);
+      const ticketStatus = activeTab
+        ? unsent.length
+          ? await printTicketSet({
+              cart: { ...sale.cart, lines: unsent },
+              number: t("tab.ticketTable", { name: activeTab.tableName }),
+              at: sale.completedAt,
+            })
+          : ""
+        : await printTickets(sale);
+      // The drawer opens with the receipt only when cash was taken.
+      printed = `${await print(sale, { kick: tenders.some((x) => x.method === "cash") })} ${ticketStatus}`;
+    } catch {
+      printed = t("register.printFailedAfterSave");
+    }
+    const status = [
+      t("register.saved"),
+      tableOpen ? t("register.tableNotClosed") : "",
+      printed.trim(),
+    ]
+      .filter(Boolean)
+      .join(" ");
     setDialog({ kind: "done", sale, status });
     say(status);
     outbox.kick(); // only now, after the receipt: the sale never waits for the network

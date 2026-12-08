@@ -8,6 +8,11 @@ import { hydrated } from "./helpers";
 // Set-up shared by specs. DIRECT_URL (local only) acts as an administrator or as a job would.
 
 config({ path: ".env.local", quiet: true });
+// These helpers write as an administrator, so they refuse any database that is not on this machine.
+const host = new URL(process.env.DIRECT_URL ?? "postgres://unset").hostname;
+if (!["127.0.0.1", "localhost"].includes(host)) {
+  throw new Error("DIRECT_URL must point at a local database for the e2e tests");
+}
 // No end(): a worker may still need it for a later test; the process exit closes it.
 export const sql = postgres(process.env.DIRECT_URL ?? "", { max: 2, onnotice: () => {} });
 

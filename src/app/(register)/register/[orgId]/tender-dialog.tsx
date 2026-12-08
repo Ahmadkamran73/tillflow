@@ -71,6 +71,10 @@ export function TenderDialog({
   // A second tap while the sale is being saved and printed must not record it twice.
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
+  // Leaving the window mid-save would let the same cart be paid for a second time.
+  const close = () => {
+    if (!saving.current) onClose();
+  };
   const panelRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDListElement>(null);
   const seen = useRef(initial.length);
@@ -199,7 +203,7 @@ export function TenderDialog({
   const offered = options.filter((o) => (o.method === "cash" ? !hasCash && left > 0 : left > 0));
 
   return (
-    <Modal title={t("register.tenderTitle")} description={hint} onClose={onClose}>
+    <Modal title={t("register.tenderTitle")} description={hint} onClose={close}>
       <dl
         ref={summaryRef}
         tabIndex={-1}
@@ -434,7 +438,7 @@ export function TenderDialog({
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Cancel onClick={onClose} />
+        <Cancel onClick={close} />
         <Button
           type="button"
           size="touch"
