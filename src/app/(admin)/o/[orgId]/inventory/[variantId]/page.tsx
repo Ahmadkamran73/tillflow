@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,19 +49,18 @@ export default async function VariantStockPage({
       <h1 className="text-title font-semibold tracking-tight">{item.name}</h1>
 
       {sp.saved ? (
-        <p role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t("inventory.saved")}
-        </p>
+        <FocusMessage
+          message={t("inventory.saved")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
       ) : null}
       {sp.error ? (
-        <p
-          role="alert"
-          tabIndex={-1}
-          autoFocus
-          className="border-destructive rounded-lg border p-3 text-sm"
-        >
-          {t("inventory.err.generic")}
-        </p>
+        <FocusMessage
+          message={t("inventory.err.generic")}
+          urgent
+          className="border-destructive rounded-lg border p-3"
+        />
       ) : null}
 
       <p

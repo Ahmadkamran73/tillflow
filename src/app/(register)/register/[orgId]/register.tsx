@@ -126,6 +126,9 @@ import { emailReceipt } from "./actions";
 import {
   AgeCheck,
   DiscountDialog,
+  IdleNotice,
+  IdleWarningContext,
+  LiveStatus,
   ModifierPicker,
   ParkedList,
   SerialPrompt,
@@ -151,6 +154,8 @@ import { CoversDialog, MoveDialog, SplitDialog, TabPicker } from "./tab-dialogs"
 
 /** Nobody touches the till for this long and it locks itself. */
 const IDLE_LOCK_MS = 5 * 60_000;
+/** How long before that it says so (WCAG 2.2.1 asks for at least 20 seconds). */
+const IDLE_WARN_MS = 30_000;
 
 /** What the manager is being asked to approve. */
 type OverrideAsk =
@@ -173,7 +178,7 @@ type Dialog =
   | { kind: "discount"; target: "basket" | string }
   | { kind: "parked" }
   | { kind: "customer" }
-  | { kind: "tender" }
+  | { kind: "tender"; hint?: string }
   | { kind: "override"; ask: OverrideAsk }
   | { kind: "printer"; station?: Station }
   | { kind: "stations" }
@@ -327,19 +332,35 @@ export function Register({ orgId }: { orgId: string }) {
   }, []);
 
   // Lock after a few minutes without a touch or key press.
-  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [idleWarning, setIdleWarning] = useState(false);
+  const stayRef = useRef(() => {});
+  const stay = useCallback(() => stayRef.current(), []);
   useEffect(() => {
     if (!cashier) return;
-    const arm = () => {
-      if (idleTimer.current) clearTimeout(idleTimer.current);
-      idleTimer.current = setTimeout(() => setCashier(null), IDLE_LOCK_MS);
+    let warn: ReturnType<typeof setTimeout>;
+    let lock: ReturnType<typeof setTimeout>;
+    const stop = () => {
+      clearTimeout(warn);
+      clearTimeout(lock);
     };
-    arm();
-    const events = ["pointerdown", "keydown"] as const;
-    for (const e of events) window.addEventListener(e, arm);
+    const start = () => {
+      warn = setTimeout(() => setIdleWarning(true), IDLE_LOCK_MS - IDLE_WARN_MS);
+      lock = setTimeout(() => setCashier(null), IDLE_LOCK_MS);
+    };
+    const restart = () => {
+      stop();
+      setIdleWarning(false);
+      start();
+    };
+    stayRef.current = restart;
+    start();
+    // "click" too: assistive technology can activate a control without a key or pointer event.
+    const events = ["pointerdown", "keydown", "click"] as const;
+    for (const e of events) window.addEventListener(e, restart);
     return () => {
-      if (idleTimer.current) clearTimeout(idleTimer.current);
-      for (const e of events) window.removeEventListener(e, arm);
+      stop();
+      setIdleWarning(false);
+      for (const e of events) window.removeEventListener(e, restart);
     };
   }, [cashier]);
 
@@ -470,7 +491,11 @@ export function Register({ orgId }: { orgId: string }) {
   // `n` makes the same text twice in a row a new message, so it is announced again.
   const say = useCallback((text: string) => setMessage((m) => ({ text, n: m.n + 1 })), []);
   const focusCart = () =>
-    requestAnimationFrame(() => document.getElementById("register-cart-heading")?.focus());
+    requestAnimationFrame(() => {
+      // Never pull focus out from under an open window (e.g. "Open the shift" after unlocking).
+      if (!document.querySelector('[role="dialog"]'))
+        document.getElementById("register-cart-heading")?.focus();
+    });
 
   useEffect(() => {
     if (!stripped) return;
@@ -814,7 +839,7 @@ export function Register({ orgId }: { orgId: string }) {
       void db.meta.put({ key: "tenderDraft", value: { cartKey: JSON.stringify(cart), tenders } });
   }
 
-  async function openTender(exchange = exchangeDraft) {
+  async function openTender(exchange = exchangeDraft, hint?: string) {
     if (data?.org?.readOnly === true) return; // unpaid invoice: the server would refuse the sale
     const saved = (await db?.meta.get("tenderDraft"))?.value as
       { cartKey: string; tenders: LocalTender[] } | undefined;
@@ -836,7 +861,7 @@ export function Register({ orgId }: { orgId: string }) {
           ]
         : base;
     setDraft(withCredit);
-    setDialog({ kind: "tender" });
+    setDialog({ kind: "tender", hint });
   }
 
   async function tender(tenders: LocalTender[]) {
@@ -891,7 +916,7 @@ export function Register({ orgId }: { orgId: string }) {
       }
     } catch {
       say(t("register.saveFailed"));
-      return;
+      return false; // the tender window shows it too: this pane is behind it
     }
     if (exchangeDraft) setExchangeDraft(null); // spent: completeSale cleared it from IndexedDB
     if (exchangeRefund) {
@@ -1348,16 +1373,16 @@ export function Register({ orgId }: { orgId: string }) {
             onSplit={(carts) => void splitInto(carts)}
             onEven={(payers) => {
               setDialog(null);
+              let hint: string | undefined;
               if (priced) {
                 const shares = evenShares(priced.basket.total, payers);
-                say(
-                  t("split.eachPays", {
-                    amount: formatCents(shares[0]!),
-                    last: formatCents(shares[shares.length - 1]!),
-                  }),
-                );
+                hint = t("split.eachPays", {
+                  amount: formatCents(shares[0]!),
+                  last: formatCents(shares[shares.length - 1]!),
+                });
+                say(hint);
               }
-              void openTender();
+              void openTender(exchangeDraft, hint);
             }}
           />
         );
@@ -1389,6 +1414,7 @@ export function Register({ orgId }: { orgId: string }) {
             tipsAllowed={!!preset?.register.tips}
             roundCash={roundCash}
             initial={draft}
+            hint={dialog.hint}
             onChange={saveDraft}
             onClose={close}
             onComplete={tender}
@@ -1793,7 +1819,10 @@ export function Register({ orgId }: { orgId: string }) {
   }
 
   return (
-    <>
+    <IdleWarningContext.Provider value={{ warning: idleWarning, stay }}>
+      {dialog === null && !(shift === undefined && till) && (
+        <IdleNotice className="fixed top-2 left-1/2 w-[min(36rem,calc(100%-1rem))] -translate-x-1/2" />
+      )}
       <RegisterLayout
         header={
           <>
@@ -1913,7 +1942,10 @@ export function Register({ orgId }: { orgId: string }) {
                 tables={data?.tables ?? []}
                 tabs={tabs}
                 onTable={tapTable}
-                onQuickSale={() => setQuick(true)}
+                onQuickSale={() => {
+                  setQuick(true);
+                  focusCart();
+                }}
               />
             ) : (
               <>
@@ -1932,6 +1964,17 @@ export function Register({ orgId }: { orgId: string }) {
                     className="h-12 pl-10 text-base md:text-base"
                   />
                 </div>
+                <LiveStatus
+                  className="sr-only"
+                  delayMs={500}
+                  text={
+                    data?.org && (query.trim() || categoryId)
+                      ? tiles.length === 0
+                        ? t("register.noProducts")
+                        : t("register.resultCount", { count: tiles.length })
+                      : ""
+                  }
+                />
                 {!data ? (
                   <p>{t("register.loading")}</p>
                 ) : !data.org ? (
@@ -2050,9 +2093,11 @@ export function Register({ orgId }: { orgId: string }) {
                   variant="outline"
                   className="mb-3"
                   aria-disabled={cart.lines.length > 0}
-                  onClick={() =>
-                    cart.lines.length > 0 ? say(t("register.cartNotEmpty")) : setQuick(false)
-                  }
+                  onClick={() => {
+                    if (cart.lines.length > 0) return say(t("register.cartNotEmpty"));
+                    setQuick(false);
+                    focusCart();
+                  }}
                 >
                   {t("tables.backToTables")}
                 </Button>
@@ -2249,7 +2294,14 @@ export function Register({ orgId }: { orgId: string }) {
                             variant="outline"
                             aria-label={t("register.decrease", { name: l.name })}
                             aria-disabled={!!l.sentAt}
-                            onClick={() => dispatch({ type: "qty", id: l.id, delta: -1 })}
+                            onClick={() => {
+                              dispatch({ type: "qty", id: l.id, delta: -1 });
+                              // Taking the last one removes the line, and this button with it.
+                              if (l.qty === 1 && !l.sentAt) {
+                                say(t("register.removed", { name: l.name }));
+                                focusCart();
+                              }
+                            }}
                           >
                             <MinusIcon aria-hidden />
                           </Button>
@@ -2436,6 +2488,6 @@ export function Register({ orgId }: { orgId: string }) {
         <OpenShiftDialog onOpen={(f) => void openShiftNow(f)} onLock={() => setCashier(null)} />
       )}
       <PrintArea job={printJob} cols={printer.cols} />
-    </>
+    </IdleWarningContext.Provider>
   );
 }

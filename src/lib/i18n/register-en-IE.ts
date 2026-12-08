@@ -5,6 +5,10 @@ export const registerEnIE = {
   "register.noCatalogue":
     "This device has no catalogue yet. Connect to the internet once to load it.",
   "register.noProducts": "No products found.",
+  "register.resultCount": "{count} products shown.",
+  "lock.warning": "The till is about to lock. Tap, or press Shift, to stay signed in.",
+  "lock.stay": "Stay signed in",
+  "tender.saving": "Saving the sale…",
   "register.all": "All",
   "register.from": "from {price}",
   "register.scanNotFound": "No product with barcode {code}.",

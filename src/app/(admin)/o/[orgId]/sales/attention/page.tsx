@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -92,12 +93,11 @@ export default async function AttentionPage({
       <p className="text-muted-foreground max-w-prose text-sm">{t("attention.intro")}</p>
 
       {message && (
-        <p
-          role={message.alert ? "alert" : "status"}
-          className={message.alert ? "text-destructive text-sm" : "rounded-lg border p-3 text-sm"}
-        >
-          {t(message.key)}
-        </p>
+        <FocusMessage
+          message={t(message.key)}
+          urgent={!!message.alert}
+          className={message.alert ? "" : "rounded-lg border p-3"}
+        />
       )}
 
       {rows.length === 0 ? (
@@ -171,10 +171,10 @@ export default async function AttentionPage({
                               : "attention.refundRow",
                           )
                         : sale?.success
-                        ? sale.data.lines
-                            .map((l) => `${l.qty} × ${names.get(l.variantId) ?? "?"}`)
-                            .join(", ")
-                        : t("attention.unreadable")}
+                          ? sale.data.lines
+                              .map((l) => `${l.qty} × ${names.get(l.variantId) ?? "?"}`)
+                              .join(", ")
+                          : t("attention.unreadable")}
                     </TableCell>
                     <TableCell>
                       <div

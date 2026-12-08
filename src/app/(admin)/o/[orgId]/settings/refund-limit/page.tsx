@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -39,13 +40,12 @@ export default async function RefundLimitPage({
       </p>
 
       {message && (
-        <p
-          role={message.ok ? "status" : "alert"}
+        <FocusMessage
           id="refund-limit-result"
-          className={message.ok ? "rounded-lg border p-3 text-sm" : "text-destructive text-sm"}
-        >
-          {t(message.key)}
-        </p>
+          message={t(message.key)}
+          urgent={!message.ok}
+          className={message.ok ? "rounded-lg border p-3" : ""}
+        />
       )}
 
       <form action={setRefundLimitAction} className="flex flex-wrap items-end gap-3">

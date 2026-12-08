@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -54,13 +55,9 @@ export default async function VatRatesPage({
       <p className="text-muted-foreground max-w-prose text-sm">{t("vat.body")}</p>
 
       {result === "saved" ? (
-        <p role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t("vat.saved")}
-        </p>
+        <FocusMessage message={t("vat.saved")} urgent={false} className="rounded-lg border p-3" />
       ) : result ? (
-        <p role="alert" tabIndex={-1} autoFocus className="text-destructive text-sm">
-          {t("vat.error")}
-        </p>
+        <FocusMessage message={t("vat.error")} urgent />
       ) : null}
 
       <div className="surface-panel overflow-x-auto">

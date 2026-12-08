@@ -397,7 +397,7 @@ export function ShiftClosedDialog({
         <Button type="button" size="touch" variant="outline" onClick={onPrint}>
           {t("shift.print")}
         </Button>
-        <Button type="button" size="touch" autoFocus onClick={onDone}>
+        <Button type="button" size="touch" autoFocus data-first-focus onClick={onDone}>
           {t("shift.done")}
         </Button>
       </div>
