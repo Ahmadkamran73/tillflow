@@ -9,3 +9,5 @@ overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
   # GHSA-6qxp-vccf-f47h in the MCP SDK that the shadcn CLI pulls in (the CLI is dev tooling only).
   "@modelcontextprotocol/sdk": ^1.31.0
+  # Memory exhaustion on oversized collections in the zod that @serwist/next pulls in.
+  zod: ^4.6.6
