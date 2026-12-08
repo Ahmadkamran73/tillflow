@@ -57,6 +57,9 @@ test("public pages, and sign-up with errors and after sending", async ({ page })
   await button(page, "Create account").click();
   const sent = page.getByRole("status").filter({ hasText: "Check your email" });
   await expect(sent).toBeFocused();
+  // The title can be missing for a moment while the action's response renders (seen in CI).
+  // One that never comes back still fails here.
+  await expect(page).toHaveTitle("Create account · Tillflow POS");
   await scan(page, "/signup sent");
 });
 
