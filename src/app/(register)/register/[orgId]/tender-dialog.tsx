@@ -51,10 +51,13 @@ export function TenderDialog({
   initial: LocalTender[];
   /** Called whenever the list changes, so it can be kept across a reload. */
   onChange: (tenders: LocalTender[]) => void;
-  onComplete: (tenders: LocalTender[]) => void;
+  onComplete: (tenders: LocalTender[]) => Promise<void>;
   onClose: () => void;
 }) {
   const [tenders, setTenders] = useState<LocalTender[]>(initial);
+  // While the sale is saving, a second tap must not record it again, and leaving the window
+  // would let the same cart be paid for a second time.
+  const saving = useRef(false);
   const [panel, setPanel] = useState<TenderOption | null>(null);
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
@@ -152,8 +155,22 @@ export function TenderDialog({
     if (!settleTenders(total, next.map(toLine), { roundCash }).ok)
       return fail(t("tender.cashShort", { amount: formatCents(cashDue) }));
     setTenders(next);
-    onComplete(next);
+    void complete(next);
   }
+
+  async function complete(list: LocalTender[]) {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await onComplete(list);
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  const close = () => {
+    if (!saving.current) onClose();
+  };
 
   function remove(x: LocalTender) {
     setTenders((ts) => ts.filter((y) => y.id !== x.id));
@@ -170,7 +187,7 @@ export function TenderDialog({
   const offered = options.filter((o) => (o.method === "cash" ? !hasCash && left > 0 : left > 0));
 
   return (
-    <Modal title={t("register.tenderTitle")} onClose={onClose}>
+    <Modal title={t("register.tenderTitle")} onClose={close}>
       <dl
         ref={summaryRef}
         tabIndex={-1}
@@ -396,14 +413,14 @@ export function TenderDialog({
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Cancel onClick={onClose} />
+        <Cancel onClick={close} />
         <Button
           type="button"
           size="touch"
           aria-disabled={!settlement.ok}
           aria-describedby={settlement.ok ? undefined : "tender-finish-hint"}
           className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-          onClick={() => settlement.ok && onComplete(tenders)}
+          onClick={() => settlement.ok && void complete(tenders)}
         >
           {t("register.completeSale")}
         </Button>
