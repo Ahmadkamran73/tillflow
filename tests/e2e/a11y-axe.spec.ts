@@ -293,26 +293,28 @@ test.describe("billing", () => {
 
     const [user] = await sql`select id from auth.users where email = ${email}`;
     await sql`insert into platform_admins (user_id) values (${user!.id})`;
+    try {
+      for (const path of [
+        "/superadmin",
+        `/superadmin/orgs/${orgId}`,
+        "/superadmin/billing",
+        "/superadmin/billing?filter=outstanding",
+        "/superadmin/billing?filter=paid",
+        "/superadmin/settings",
+      ]) {
+        await go(page, path);
+        await scan(page, path);
+      }
+      await go(page, "/superadmin/billing?filter=outstanding");
+      const row = page.getByRole("row").filter({ hasText: inv.reference });
+      await row.locator("summary", { hasText: "Mark as paid" }).click();
+      await scan(page, "admin billing, mark-as-paid form open");
 
-    for (const path of [
-      "/superadmin",
-      `/superadmin/orgs/${orgId}`,
-      "/superadmin/billing",
-      "/superadmin/billing?filter=outstanding",
-      "/superadmin/billing?filter=paid",
-      "/superadmin/settings",
-    ]) {
-      await go(page, path);
-      await scan(page, path);
+      await page.evaluate(() => localStorage.setItem("theme", "dark"));
+      await go(page, "/superadmin/billing?filter=outstanding");
+      await scan(page, "dark admin billing");
+    } finally {
+      await sql`delete from platform_admins where user_id = ${user!.id}`;
     }
-    await go(page, "/superadmin/billing?filter=outstanding");
-    const row = page.getByRole("row").filter({ hasText: inv.reference });
-    await row.locator("summary", { hasText: "Mark as paid" }).click();
-    await scan(page, "admin billing, mark-as-paid form open");
-
-    await page.evaluate(() => localStorage.setItem("theme", "dark"));
-    await go(page, "/superadmin/billing?filter=outstanding");
-    await scan(page, "dark admin billing");
-    await sql`delete from platform_admins where user_id = ${user!.id}`;
   });
 });

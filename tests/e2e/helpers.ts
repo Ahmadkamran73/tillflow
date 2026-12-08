@@ -183,6 +183,8 @@ export async function makePairingCode(page: Page, orgId: string, till = "Till 1"
  */
 export async function resetPairingLimit() {
   config({ path: ".env.local", quiet: true });
+  const host = new URL(process.env.DIRECT_URL ?? "postgres://unset").hostname;
+  if (!["127.0.0.1", "localhost"].includes(host)) throw new Error("DIRECT_URL must be local");
   const sql = postgres(process.env.DIRECT_URL ?? "", { max: 1, onnotice: () => {} });
   try {
     await sql`delete from rate_limits where bucket = 'pair'`;

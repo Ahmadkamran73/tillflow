@@ -349,3 +349,47 @@ test("a partial refund returns the service charge pro rata, at the item's rate",
   expect(sum!.gross).toBe(sale!.amount_due_cents);
   expect(sum!.vat).toBe(sale!.vat_cents);
 });
+
+test("a sale whose table cannot be closed afterwards is still finished, and said", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await signUpAndEnrol(page, uniqueEmail("restoclose"), "E2E restaurant close");
+  const orgId = await openDashboard(page, { type: "Restaurant (table service)" });
+  await product(page, orgId, { name: "Steak", price: "20.00", category: "Mains", vat: "CATERING" });
+  await page.goto(`/o/${orgId}/settings/floor-plan`);
+  await buttonHydrated(page, "Add table");
+  await page.getByRole("button", { name: "Add table" }).click();
+  await page.getByLabel("Table name").fill("T1");
+  await page.getByRole("button", { name: "Save floor plan" }).click();
+  await expect(page.getByRole("status")).toHaveText("Floor plan saved.");
+  await openTill(page, orgId);
+
+  await page.getByRole("button", { name: /^Table T1/ }).click();
+  await page.getByLabel("How many guests?").fill("2");
+  await page.getByRole("button", { name: "Open table", exact: true }).click();
+  await page.getByRole("button", { name: /^Steak/ }).click();
+  await page.getByRole("button", { name: "Pay €20.00" }).first().click();
+  await page.getByRole("button", { name: "Card", exact: true }).click();
+  await page.getByRole("button", { name: "Approved on terminal" }).click();
+
+  // The device stores the sale but then refuses to update the table.
+  await page.evaluate(() => {
+    const real = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args) {
+      if (this.name === "tabs") throw new DOMException("full", "QuotaExceededError");
+      return real.apply(this, args as Parameters<typeof real>);
+    };
+  });
+  await page.getByRole("button", { name: "Complete sale" }).click();
+  const done = page.getByRole("dialog", { name: "Sale complete" });
+  await expect(done).toBeVisible();
+  await expect(done.getByRole("status")).toContainText("Do not take payment again");
+  await expect
+    .poll(async () => (await sql`select 1 from sales where org_id = ${orgId}`).length, {
+      timeout: 60_000,
+    })
+    .toBe(1);
+});
