@@ -94,6 +94,9 @@ export const registerEnIE = {
   "register.printed": "Receipt printed.",
   "register.printFallback": "Printer not reached: the browser print window was opened instead.",
   "register.saved": "Sale saved on this device.",
+  "register.tableNotClosed":
+    "The table could not be closed. Do not take payment again; tell a manager.",
+  "register.printFailedAfterSave": "Printing failed. Do not take payment again.",
   "register.staleWarning":
     "{count} sales are still waiting to be sent and this till has not reached the server for {hours} hours. Connect it to the internet.",
   "register.rejectedNotice":
