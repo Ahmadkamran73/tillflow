@@ -16,6 +16,8 @@ import { t, type MessageKey } from "@/lib/i18n";
 import { enIE } from "@/lib/i18n/en-IE";
 import { irishDateTime, irishDay } from "@/lib/superadmin/format";
 import { listOrgs, PAGE_SIZE } from "@/lib/superadmin/data";
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: `${t("superadmin.orgs.title")} · ${t("app.name")}` };
 
 export const dynamic = "force-dynamic";
 

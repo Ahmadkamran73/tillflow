@@ -10,6 +10,10 @@ import {
 import { t } from "@/lib/i18n";
 import { viewStaff } from "@/lib/superadmin/data";
 import { viewGuard } from "../_guard";
+import type { Metadata } from "next";
+export const metadata: Metadata = {
+  title: `${t("superadmin.view.staff")} · ${t("superadmin.title")}`,
+};
 
 export const dynamic = "force-dynamic";
 

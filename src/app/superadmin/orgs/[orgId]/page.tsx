@@ -15,6 +15,8 @@ import {
 } from "@/lib/superadmin/actions";
 import { orgUsage } from "@/lib/superadmin/data";
 import { irishDateTime, irishDay } from "@/lib/superadmin/format";
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: `${t("superadmin.title")} · ${t("app.name")}` };
 
 export const dynamic = "force-dynamic";
 
