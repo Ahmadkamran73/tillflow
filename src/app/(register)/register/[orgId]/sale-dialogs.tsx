@@ -13,6 +13,7 @@ import { chooseUsbPrinter, usbSupported } from "@/lib/register/print/usb";
 import { Cancel, LiveStatus, Modal } from "./dialogs";
 
 export function DoneDialog({
+  warning,
   change,
   status,
   invoiceIssued,
@@ -23,6 +24,8 @@ export function DoneDialog({
   onGift,
   onNewSale,
 }: {
+  /** Something the cashier must act on; it stays while the status line changes. */
+  warning?: string;
   change: number;
   status: string;
   invoiceIssued: boolean;
@@ -44,6 +47,11 @@ export function DoneDialog({
       descriptionClassName="text-foreground text-heading font-semibold tabular-nums"
       onClose={() => {}}
     >
+      {warning && (
+        <p role="alert" className="text-destructive text-sm font-semibold">
+          {warning}
+        </p>
+      )}
       <LiveStatus text={status} className="text-muted-foreground text-sm" />
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Button type="button" size="touch" variant="outline" onClick={onPrint}>

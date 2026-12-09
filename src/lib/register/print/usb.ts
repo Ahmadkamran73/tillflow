@@ -28,10 +28,25 @@ export async function chooseUsbPrinter(): Promise<{ vendorId: number; productId:
   return { vendorId: d.vendorId, productId: d.productId };
 }
 
+/** WebUSB has no time limit of its own: without one a stuck printer holds the sale window open. */
+const USB_TIMEOUT_MS = 10_000;
+
 export async function usbPrint(
   id: { vendorId: number; productId: number },
   data: Uint8Array,
 ): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("usb printer timed out")), USB_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([send(id, data), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function send(id: { vendorId: number; productId: number }, data: Uint8Array): Promise<void> {
   const dev = (await usb()?.getDevices())?.find(
     (d) => d.vendorId === id.vendorId && d.productId === id.productId,
   );

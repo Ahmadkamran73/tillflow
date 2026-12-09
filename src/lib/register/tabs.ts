@@ -159,7 +159,22 @@ const newEvent = (
 type Who = { cashierUserId: string };
 
 /** The open tabs of this till. */
-export const openTabs = (db: RegisterDb) => db.tabs.where("state").equals("open").toArray();
+/** Device meta key saying that a tab's bill has been paid. */
+export const paidTabKey = (tabId: string) => `paidTab:${tabId}`;
+
+/**
+ * The tabs still to be paid. One that was paid but could not be closed then is left out and closed
+ * now; if that fails again it stays out and is tried on the next read.
+ */
+export async function openTabs(db: RegisterDb): Promise<LocalTab[]> {
+  const unpaid: LocalTab[] = [];
+  for (const tab of await db.tabs.where("state").equals("open").toArray()) {
+    const paid = (await db.meta.get(paidTabKey(tab.id)))?.value as Who | undefined;
+    if (!paid) unpaid.push(tab);
+    else await closeTab(db, tab, paid).catch(() => {});
+  }
+  return unpaid;
+}
 
 /** Opens a tab on a table (or a seat-less tab with no table) for `covers` guests. */
 export async function openTab(
@@ -335,5 +350,8 @@ export async function pruneTabs(db: RegisterDb, now = Date.now()): Promise<void>
     .equals("closed")
     .and((t) => new Date(t.closedAt ?? 0).getTime() < now - 86_400_000)
     .primaryKeys();
-  if (old.length) await db.tabs.bulkDelete(old);
+  if (old.length) {
+    await db.tabs.bulkDelete(old);
+    await db.meta.bulkDelete(old.map((id) => paidTabKey(String(id))));
+  }
 }

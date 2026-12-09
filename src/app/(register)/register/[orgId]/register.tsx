@@ -835,7 +835,8 @@ export function Register({ orgId }: { orgId: string }) {
   function saveDraft(tenders: LocalTender[]) {
     // The window is rebuilt from this after the till locks, so it must keep up with the list.
     setDraft(tenders);
-    if (!db) return;
+    // Once the sale is being stored, writing the draft would bring back payments already used.
+    if (!db || storing.current) return;
     if (tenders.length === 0) void db.meta.delete("tenderDraft");
     else
       void db.meta.put({ key: "tenderDraft", value: { cartKey: JSON.stringify(cart), tenders } });
@@ -868,6 +869,10 @@ export function Register({ orgId }: { orgId: string }) {
 
   // Held here, not in the payment window: the window can be rebuilt while a sale is being saved.
   const tendering = useRef(false);
+  const storing = useRef(false);
+  const isSaving = useCallback(() => tendering.current, []);
+  /** The sale whose table could not be closed: its warning stays through reprints and emails. */
+  const [tableOpenSaleId, setTableOpenSaleId] = useState<string | null>(null);
   async function tender(tenders: LocalTender[]) {
     if (tendering.current) return;
     tendering.current = true;
@@ -875,6 +880,7 @@ export function Register({ orgId }: { orgId: string }) {
       return await recordSale(tenders);
     } finally {
       tendering.current = false;
+      storing.current = false;
     }
   }
 
@@ -906,6 +912,7 @@ export function Register({ orgId }: { orgId: string }) {
       exchangeRefundId: exchangeDraft?.refundId,
       customerId: customer?.id,
       tabId: activeTab?.rootId,
+      paidTabId: activeTab?.id,
       cart,
       tenders,
       roundCash,
@@ -916,6 +923,7 @@ export function Register({ orgId }: { orgId: string }) {
       ).amountDue,
       expectedVatCents: priced.basket.vatTotal,
     };
+    storing.current = true;
     try {
       if (exchangeDraft) {
         // The refund of the returned goods and the sale that spends its credit are saved together.
@@ -929,6 +937,7 @@ export function Register({ orgId }: { orgId: string }) {
         sale = await completeSale(db, saleInput);
       }
     } catch {
+      storing.current = false; // nothing was stored: the payments are a draft again
       say(t("register.saveFailed"));
       return false; // the tender window shows it too: this pane is behind it
     }
@@ -967,15 +976,10 @@ export function Register({ orgId }: { orgId: string }) {
     } catch {
       printed = t("register.printFailedAfterSave");
     }
-    const status = [
-      t("register.saved"),
-      tableOpen ? t("register.tableNotClosed") : "",
-      printed.trim(),
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const status = `${t("register.saved")} ${printed}`.trim();
+    setTableOpenSaleId(tableOpen ? sale.id : null);
     setDialog({ kind: "done", sale, status });
-    say(status);
+    say(tableOpen ? `${t("register.tableNotClosed")} ${status}` : status);
     outbox.kick(); // only now, after the receipt: the sale never waits for the network
   }
 
@@ -1451,6 +1455,7 @@ export function Register({ orgId }: { orgId: string }) {
             onChange={saveDraft}
             onClose={close}
             onComplete={tender}
+            isSaving={isSaving}
           />
         );
       case "override":
@@ -1718,6 +1723,7 @@ export function Register({ orgId }: { orgId: string }) {
           : 0;
         return (
           <DoneDialog
+            warning={sale.id === tableOpenSaleId ? t("register.tableNotClosed") : undefined}
             change={change}
             status={dialog.status}
             invoiceIssued={!!sale.invoice}
