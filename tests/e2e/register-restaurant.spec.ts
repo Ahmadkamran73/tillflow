@@ -372,8 +372,7 @@ test("a sale whose table cannot be closed afterwards is still finished, and said
   await page.getByRole("button", { name: "Open table", exact: true }).click();
   await page.getByRole("button", { name: /^Steak/ }).click();
   await page.getByRole("button", { name: "Pay €20.00" }).first().click();
-  await page.getByRole("button", { name: "Card", exact: true }).click();
-  await page.getByRole("button", { name: "Approved on terminal" }).click();
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
 
   // The device stores the sale but then refuses to update the table.
   await page.evaluate(() => {
@@ -383,10 +382,18 @@ test("a sale whose table cannot be closed afterwards is still finished, and said
       return real.apply(this, args as Parameters<typeof real>);
     };
   });
-  await page.getByRole("button", { name: "Complete sale" }).click();
+  await page.getByRole("button", { name: /^Exact/ }).click();
   const done = page.getByRole("dialog", { name: "Sale complete" });
   await expect(done).toBeVisible();
-  await expect(done.getByRole("status")).toContainText("Do not take payment again");
+  const warning = done.getByRole("alert").filter({ hasText: "Do not take payment again" });
+  await expect(warning).toBeVisible();
+  await done.getByRole("button", { name: "Print receipt" }).click();
+  await expect(done.getByRole("status")).not.toBeEmpty();
+  await expect(warning).toBeVisible();
+
+  // The paid table cannot be billed again, and the old cash payment is not waiting for it.
+  await done.getByRole("button", { name: "New sale" }).click();
+  await expect(page.getByRole("button", { name: /^Table T1, free/i })).toBeVisible();
   await expect
     .poll(async () => (await sql`select 1 from sales where org_id = ${orgId}`).length, {
       timeout: 60_000,

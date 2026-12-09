@@ -41,6 +41,7 @@ export function TenderDialog({
   onChange,
   onComplete,
   onClose,
+  isSaving,
 }: {
   /** The sale total, VAT-inclusive, before any cash rounding. */
   total: number;
@@ -57,6 +58,8 @@ export function TenderDialog({
   /** Resolves to false when the sale could not be saved on this device. */
   onComplete: (tenders: LocalTender[]) => Promise<boolean | void>;
   onClose: () => void;
+  /** True while the register is saving a sale, even one started before this window was rebuilt. */
+  isSaving: () => boolean;
 }) {
   const [tenders, setTenders] = useState<LocalTender[]>(initial);
   const [panel, setPanel] = useState<TenderOption | null>(null);
@@ -72,8 +75,10 @@ export function TenderDialog({
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   // Leaving the window mid-save would let the same cart be paid for a second time.
+  // While a sale is being saved nothing in this window may change.
+  const locked = () => saving.current || isSaving();
   const close = () => {
-    if (!saving.current) onClose();
+    if (!locked()) onClose();
   };
   const panelRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDListElement>(null);
@@ -94,6 +99,7 @@ export function TenderDialog({
   }, [tenders]);
 
   function choose(o: TenderOption) {
+    if (locked()) return;
     setPanel(o);
     setError("");
     setSaveFailed(false);
@@ -116,7 +122,7 @@ export function TenderDialog({
   }, [error, errorField]);
 
   async function complete(list: LocalTender[]) {
-    if (saving.current) return;
+    if (locked()) return;
     saving.current = true;
     setBusy(true);
     setSaveFailed(false);
@@ -134,6 +140,7 @@ export function TenderDialog({
   }
 
   const add = (line: Omit<LocalTender, "id">) => {
+    if (locked()) return;
     setTenders((ts) => [...ts, { id: uuidv7(), ...line }]);
     setPanel(null);
     setError("");
@@ -166,7 +173,7 @@ export function TenderDialog({
   }
 
   function takeCash(o: TenderOption, cents: number | null) {
-    if (saving.current) return;
+    if (locked()) return;
     const cashDue = cashDueOf(left, roundCash);
     if (cents === null || cents <= 0 || cents < cashDue)
       return fail(t("tender.cashShort", { amount: formatCents(cashDue) }));
@@ -188,6 +195,7 @@ export function TenderDialog({
   }
 
   function remove(x: LocalTender) {
+    if (locked()) return;
     setTenders((ts) => ts.filter((y) => y.id !== x.id));
     setError("");
     setSaveFailed(false);
@@ -254,6 +262,7 @@ export function TenderDialog({
                   size="touch"
                   variant="outline"
                   onClick={() => remove(x)}
+                  aria-disabled={busy}
                   aria-label={t("tender.remove", {
                     label: x.label,
                     amount: formatCents(x.amountCents),

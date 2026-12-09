@@ -81,6 +81,9 @@ test("the payment window cannot be left while the sale is still being saved and 
   await expect(tender).toBeVisible();
   await tender.getByRole("button", { name: "Cancel" }).click();
   await expect(tender).toBeVisible();
+  // Nor can a payment be taken off the sale that is already being recorded.
+  await tender.getByRole("button", { name: /^Remove/ }).dispatchEvent("click");
+  await expect(tender.getByRole("button", { name: /^Remove/ })).toHaveCount(1);
 
   release();
   await expect(page.getByRole("dialog", { name: "Sale complete" })).toBeVisible();
