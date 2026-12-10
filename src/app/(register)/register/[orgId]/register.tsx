@@ -235,6 +235,15 @@ export function Register({ orgId }: { orgId: string }) {
   const sync = useCatalogRefresh(db, orgId);
   const [cart, dispatch] = useReducer(cartReducer, emptyCart);
   const [dialog, setDialog] = useState<Dialog>(null);
+  /** Runs a print and shows its result; clears the line first so a repeat result is read out again. */
+  const again = async (
+    current: Exclude<Dialog, null> & { status?: string },
+    run: () => Promise<string>,
+  ) => {
+    setDialog({ ...current, status: "" } as Dialog);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    setDialog({ ...current, status: await run() } as Dialog);
+  };
   // The customer picked for this sale: memory only, never stored on the device (only the id is sent).
   const [customer, setCustomer] = useState<TillCustomer | null>(null);
   const customerButton = useRef<HTMLButtonElement>(null);
@@ -1728,19 +1737,17 @@ export function Register({ orgId }: { orgId: string }) {
             status={dialog.status}
             invoiceIssued={!!sale.invoice}
             onNewSale={newSale}
-            onPrint={async () =>
-              setDialog({ ...dialog, status: await print(sale, { asInvoice: !!sale.invoice }) })
-            }
+            onPrint={() => again(dialog, () => print(sale, { asInvoice: !!sale.invoice }))}
             onTickets={
               preset?.register.kitchenTickets && !tablePlan
-                ? async () => setDialog({ ...dialog, status: await printTickets(sale) })
+                ? () => again(dialog, () => printTickets(sale))
                 : undefined
             }
             onEmail={() => setDialog({ kind: "email", sale, status: "", sending: false })}
             onInvoice={() => setDialog({ kind: "invoice", sale })}
             onGift={
               preset?.receipt.giftReceipt
-                ? async () => setDialog({ ...dialog, status: await print(sale, { gift: true }) })
+                ? () => again(dialog, () => print(sale, { gift: true }))
                 : undefined
             }
           />
