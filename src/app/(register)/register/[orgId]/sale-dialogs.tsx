@@ -265,6 +265,7 @@ export function PrinterDialog({
               id="printer-bridge"
               label={t("register.printerBridge")}
               hint="http://127.0.0.1:9101"
+              required
               value={p.bridgeUrl ?? ""}
               error={errors.bridgeUrl}
               onChange={(v) => setP({ ...p, bridgeUrl: v.trim() })}
@@ -273,6 +274,7 @@ export function PrinterDialog({
               id="printer-host"
               label={t("register.printerHost")}
               hint="192.168.1.50:9100"
+              required
               value={p.host ?? ""}
               error={errors.host}
               onChange={(v) => setP({ ...p, host: v.trim() })}

@@ -93,6 +93,7 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
   // Business list.
   await page.goto(`/superadmin?q=${encodeURIComponent(bizName)}`);
   await expect(page.getByRole("heading", { name: "Businesses", level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(/Businesses/);
   const row = page.getByRole("row").filter({ hasText: bizName });
   await expect(row).toContainText("Trial");
   await row.getByRole("link", { name: bizName }).click();

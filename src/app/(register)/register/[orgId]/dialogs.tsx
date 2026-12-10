@@ -66,7 +66,8 @@ export function LiveStatus({
 }) {
   const [shown, setShown] = useState("");
   useEffect(() => {
-    const timer = setTimeout(() => setShown(text), delayMs);
+    // Emptying the region first means the same message twice (a second reprint) is read again.
+    const timer = setTimeout(() => setShown(text), text ? delayMs : 0);
     return () => clearTimeout(timer);
   }, [text, delayMs]);
   return (
