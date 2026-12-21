@@ -85,37 +85,41 @@ export function TableMap({
                   gridTemplateRows: `repeat(${rows}, minmax(4.5rem, auto))`,
                 }}
               >
-                {here.map((table) => {
-                  const mine = live.filter((tab) => tab.tableId === table.id);
-                  const status = tableStatus(mine);
-                  const Icon = STATUS_ICON[status];
-                  return (
-                    <button
-                      key={table.id}
-                      type="button"
-                      onClick={() => onTable(table)}
-                      aria-label={`${t("tables.table", { name: table.name })}, ${t(`tables.status.${status}`)}, ${mine.length > 1 ? t("tables.bills", { count: mine.length }) : t("tables.seats", { count: table.seats })}`}
-                      style={{
-                        gridColumn: `${table.x + 1} / span ${table.w}`,
-                        gridRow: `${table.y + 1} / span ${table.h}`,
-                      }}
-                      className={`till-key flex min-h-12 flex-col items-center justify-center gap-0.5 p-1 text-center ${
-                        table.shape === "round" ? "rounded-full" : "rounded-xl"
-                      } border-2 ${STATUS_STYLE[status]}`}
-                    >
-                      <span className="font-display leading-none font-semibold">{table.name}</span>
-                      <span className="flex items-center gap-1 text-xs">
-                        <Icon aria-hidden className="size-4" />
-                        {t(`tables.status.${status}`)}
-                      </span>
-                      <span className="text-muted-foreground text-xs">
-                        {mine.length > 1
-                          ? t("tables.bills", { count: mine.length })
-                          : t("tables.seats", { count: table.seats })}
-                      </span>
-                    </button>
-                  );
-                })}
+                {[...here]
+                  .sort((a, b) => a.y - b.y || a.x - b.x)
+                  .map((table) => {
+                    const mine = live.filter((tab) => tab.tableId === table.id);
+                    const status = tableStatus(mine);
+                    const Icon = STATUS_ICON[status];
+                    return (
+                      <button
+                        key={table.id}
+                        type="button"
+                        onClick={() => onTable(table)}
+                        aria-label={`${t("tables.table", { name: table.name })}, ${t(`tables.status.${status}`)}, ${mine.length > 1 ? t("tables.bills", { count: mine.length }) : t("tables.seats", { count: table.seats })}`}
+                        style={{
+                          gridColumn: `${table.x + 1} / span ${table.w}`,
+                          gridRow: `${table.y + 1} / span ${table.h}`,
+                        }}
+                        className={`till-key flex min-h-12 flex-col items-center justify-center gap-0.5 p-1 text-center ${
+                          table.shape === "round" ? "rounded-full" : "rounded-xl"
+                        } border-2 ${STATUS_STYLE[status]}`}
+                      >
+                        <span className="font-display leading-none font-semibold">
+                          {table.name}
+                        </span>
+                        <span className="flex items-center gap-1 text-xs">
+                          <Icon aria-hidden className="size-4" />
+                          {t(`tables.status.${status}`)}
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                          {mine.length > 1
+                            ? t("tables.bills", { count: mine.length })
+                            : t("tables.seats", { count: table.seats })}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             </section>
           );

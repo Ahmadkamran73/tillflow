@@ -107,6 +107,10 @@ test("selling waits for a shift; X-report; cash in/out; close 2.00 short prints 
   await expect(page.getByText("Short €2.00")).toBeVisible();
   await page.getByRole("button", { name: "Close shift and print Z-report" }).click();
   await expect(page.getByRole("heading", { name: "Shift closed" })).toBeVisible();
+  // The over/short figure is read out with the dialog, not only shown.
+  await expect(page.getByRole("dialog", { name: "Shift closed" })).toHaveAccessibleDescription(
+    /Over \/ short: Short .*2\.00/,
+  );
   await expect.poll(() => printCount()).toBeGreaterThan(printsBefore);
   await page.getByRole("button", { name: "Done" }).click();
 

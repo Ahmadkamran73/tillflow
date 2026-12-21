@@ -12,6 +12,10 @@ import { formatCents } from "@/lib/money";
 import { viewShifts } from "@/lib/superadmin/data";
 import { irishDateTime } from "@/lib/superadmin/format";
 import { viewGuard } from "../_guard";
+import type { Metadata } from "next";
+export const metadata: Metadata = {
+  title: `${t("superadmin.view.shifts")} · ${t("superadmin.title")}`,
+};
 
 export const dynamic = "force-dynamic";
 

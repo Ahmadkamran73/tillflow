@@ -13,6 +13,10 @@ import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import { PAGE_SIZE, viewProducts } from "@/lib/superadmin/data";
 import { viewGuard } from "../_guard";
+import type { Metadata } from "next";
+export const metadata: Metadata = {
+  title: `${t("superadmin.view.products")} · ${t("superadmin.title")}`,
+};
 
 export const dynamic = "force-dynamic";
 
