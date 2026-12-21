@@ -116,7 +116,7 @@ export default async function VariantStockPage({
         <p className="text-muted-foreground text-sm">{t("inventory.history.empty")}</p>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("inventory.history.title")}

@@ -13,6 +13,10 @@ import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import { PAGE_SIZE, viewProducts } from "@/lib/superadmin/data";
 import { viewGuard } from "../_guard";
+import type { Metadata } from "next";
+export const metadata: Metadata = {
+  title: `${t("superadmin.view.products")} · ${t("superadmin.title")}`,
+};
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +44,7 @@ export default async function ViewProducts({
         <p className="text-muted-foreground text-sm">{t("superadmin.view.empty")}</p>
       ) : (
         <div
-          className="surface-panel"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("superadmin.view.products")}

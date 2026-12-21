@@ -70,7 +70,7 @@ export function StatementUpload({ today }: { today: string }) {
         </Button>
       </form>
 
-      <div role="alert" className="text-destructive text-sm font-medium empty:hidden">
+      <div role="alert" className="text-destructive text-sm font-medium empty:sr-only">
         {state.status === "error"
           ? t(
               state.reason === "limit"
@@ -79,7 +79,7 @@ export function StatementUpload({ today }: { today: string }) {
             )
           : ""}
       </div>
-      <div role="status" className="text-sm font-medium empty:hidden">
+      <div role="status" className="text-sm font-medium empty:sr-only">
         {state.status === "done"
           ? state.suggestions.length === 0
             ? t("admin.billing.statementNone")
@@ -89,7 +89,7 @@ export function StatementUpload({ today }: { today: string }) {
 
       {state.status === "done" && state.suggestions.length > 0 ? (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("admin.billing.statement")}

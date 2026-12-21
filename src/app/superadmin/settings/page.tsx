@@ -79,7 +79,7 @@ export default async function BillingSettingsPage() {
           <p className="text-muted-foreground text-sm">{t("superadmin.settings.historyEmpty")}</p>
         ) : (
           <div
-            className="surface-panel overflow-x-auto"
+            className="surface-panel overflow-x-auto [&>div]:overflow-visible"
             role="region"
             tabIndex={0}
             aria-label={`${t("superadmin.settings.history")}, scrollable`}

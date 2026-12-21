@@ -12,6 +12,10 @@ import { formatCents } from "@/lib/money";
 import { viewShifts } from "@/lib/superadmin/data";
 import { irishDateTime } from "@/lib/superadmin/format";
 import { viewGuard } from "../_guard";
+import type { Metadata } from "next";
+export const metadata: Metadata = {
+  title: `${t("superadmin.view.shifts")} · ${t("superadmin.title")}`,
+};
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +34,7 @@ export default async function ViewShifts({ params }: { params: Promise<{ orgId: 
         <p className="text-muted-foreground text-sm">{t("superadmin.view.empty")}</p>
       ) : (
         <div
-          className="surface-panel"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("superadmin.view.shifts")}

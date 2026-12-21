@@ -52,6 +52,7 @@ export default async function PrivacyPage({
         id="privacy-message"
         message={message ? t(message.key) : ""}
         urgent={!!message && !message.ok}
+        focusId={nameWrong ? "confirmName" : undefined}
       />
 
       {role === "owner" ? (
@@ -119,7 +120,6 @@ export default async function PrivacyPage({
                 required
                 aria-invalid={nameWrong || undefined}
                 aria-describedby={`${nameWrong ? "privacy-message " : ""}close-what close-after close-kept`}
-                autoFocus={nameWrong}
                 className="h-12 max-w-sm"
               />
               <PendingSubmit

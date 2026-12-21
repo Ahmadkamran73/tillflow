@@ -20,6 +20,8 @@ import { dublinDate, irishDate } from "@/lib/billing/period";
 import { t, type MessageKey } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import { StatementUpload } from "./statement-upload";
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: `${t("admin.billing.title")} · ${t("app.name")}` };
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +99,7 @@ export default async function AdminBillingPage({
         <p className="text-muted-foreground text-sm">{t("admin.billing.empty")}</p>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t(`admin.billing.filter.${filter}`)}
