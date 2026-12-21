@@ -37,6 +37,20 @@ export const DEFAULT_QUEUE_OPTIONS: Omit<Queue, "name"> = {
   expireInSeconds: 300,
 };
 
+/**
+ * How often an idle worker asks the database for work. pg-boss asks every 2 seconds per queue by
+ * default; with about 30 queues on two environments that is constant traffic through the pooler,
+ * which counts as egress on the hosted plan even when nobody is trading. Hosted environments ask
+ * every 15 seconds (jobs started by a person, such as an export, wait up to that long). Set
+ * JOBS_POLL_SECONDS to override; local development and tests keep the fast default.
+ */
+export function pollSeconds(env: NodeJS.ProcessEnv = process.env): number | undefined {
+  const set = Number(env.JOBS_POLL_SECONDS);
+  if (Number.isFinite(set) && set >= 0.5) return set;
+  const hosted = env.NEXT_PUBLIC_APP_ENV === "staging" || env.NEXT_PUBLIC_APP_ENV === "production";
+  return hosted ? 15 : undefined;
+}
+
 export function createBoss(connectionString: string): PgBoss {
   return new PgBoss({
     connectionString,
@@ -56,7 +70,11 @@ export async function registerHandler<S extends z.ZodType>(
   workOptions: WorkOptions = {},
 ): Promise<void> {
   await boss.createQueue(handler.name, queueOptions);
-  await boss.work(handler.name, workOptions, async (jobs) => {
+  const polling = pollSeconds();
+  const options: WorkOptions = polling
+    ? { pollingIntervalSeconds: polling, ...workOptions }
+    : workOptions;
+  await boss.work(handler.name, options, async (jobs) => {
     for (const job of jobs) {
       try {
         await handler.handle(handler.schema.parse(job.data ?? {}));
