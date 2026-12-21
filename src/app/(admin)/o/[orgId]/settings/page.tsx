@@ -16,6 +16,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ orgId
     { href: "tills", label: "tills.title" },
     { href: "tenders", label: "tenders.title" },
     { href: "pin", label: "pin.title" },
+    { href: "privacy", label: "privacy.link" },
     ...(role === "owner"
       ? ([
           { href: "business-type", label: "settings.businessType" },

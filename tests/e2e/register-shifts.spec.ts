@@ -16,7 +16,7 @@ import {
 // Needs the local Supabase stack and .env.local (DIRECT_URL lets the test read the server's tables).
 config({ path: ".env.local", quiet: true });
 const sql = postgres(process.env.DIRECT_URL ?? "", { max: 2, onnotice: () => {} });
-test.afterAll(() => sql.end());
+// No sql.end() here: with fullyParallel a worker can run an afterAll while a later test of this file still needs the connection (CONNECTION_ENDED); the worker process exit closes it.
 
 test.use({ viewport: { width: 1024, height: 768 } });
 test.setTimeout(180_000);
@@ -107,6 +107,10 @@ test("selling waits for a shift; X-report; cash in/out; close 2.00 short prints 
   await expect(page.getByText("Short €2.00")).toBeVisible();
   await page.getByRole("button", { name: "Close shift and print Z-report" }).click();
   await expect(page.getByRole("heading", { name: "Shift closed" })).toBeVisible();
+  // The over/short figure is read out with the dialog, not only shown.
+  await expect(page.getByRole("dialog", { name: "Shift closed" })).toHaveAccessibleDescription(
+    /Over \/ short: Short .*2\.00/,
+  );
   await expect.poll(() => printCount()).toBeGreaterThan(printsBefore);
   await page.getByRole("button", { name: "Done" }).click();
 

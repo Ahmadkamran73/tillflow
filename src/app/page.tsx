@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalLinks } from "@/lib/legal/footer";
 
 export default function Home() {
   return (
@@ -12,6 +13,9 @@ export default function Home() {
           Create an account
         </Link>
       </nav>
+      <footer>
+        <LegalLinks />
+      </footer>
     </main>
   );
 }

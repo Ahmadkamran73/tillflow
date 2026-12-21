@@ -9,5 +9,25 @@ overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
   # GHSA-6qxp-vccf-f47h in the MCP SDK that the shadcn CLI pulls in (the CLI is dev tooling only).
   "@modelcontextprotocol/sdk": ^1.31.0
-  # Memory exhaustion on oversized collections in the zod that @serwist/next pulls in.
+  # Transitive advisories found by pnpm audit (2026-12-04). zod is pulled in by @serwist/next (memory
+  # exhaustion on oversized collections), fast-uri by ajv under @hookform/resolvers, uuid by exceljs.
   zod: ^4.6.6
+  fast-uri: ^3.1.9
+  exceljs>uuid: ^11.1.1
+  # Dependency scan 2026-12-08: lowest fixed release inside the same major, all build, test and CLI
+  # tooling. Not forced: glob and minimatch (new major), esbuild (that advisory is withdrawn), and
+  # exceljs>unzipper (CVE-2026-59972 is in extract-to-disk; exceljs only calls Parse, in a streaming
+  # reader we do not use, and unzipper 0.12 breaks the webpack build on @aws-sdk/client-s3).
+  cross-spawn: ^7.1.1
+  "js-yaml@4": ^4.3.3
+  "undici@7": ^7.30.4
+  "undici@8": ^8.14.1
+  flatted: ^3.5.0
+  systeminformation: ^5.33.16
+  body-parser: ^2.4.0
+  source-map-js: ^1.2.2
+  hono: ^4.13.23
+  "@hono/node-server": ^2.1.11
+  express-rate-limit: ^8.7.5
+  qs: ^6.16.1
+  ip-address: ^10.7.4

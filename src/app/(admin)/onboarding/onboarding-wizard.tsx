@@ -94,12 +94,12 @@ export function OnboardingWizard({ orgId, defaultName }: { orgId: string; defaul
     setErrors(found);
     if (Object.keys(found).length === 0) return go(step + 1);
     // Send keyboard users to the first field that needs fixing.
+    // Two queries: a combined selector returns the first match in the page, valid or not.
     requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>(
-          "section:not([hidden]) [aria-invalid=true], section:not([hidden]) input",
-        )
-        ?.focus(),
+      (
+        document.querySelector<HTMLElement>("section:not([hidden]) [aria-invalid=true]") ??
+        document.querySelector<HTMLElement>("section:not([hidden]) input")
+      )?.focus(),
     );
   }
 

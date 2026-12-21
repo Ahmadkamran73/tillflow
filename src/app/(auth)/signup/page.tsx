@@ -14,6 +14,24 @@ export default function SignUpPage() {
       <AuthForm
         action={signUpAction}
         submitLabel="Create account"
+        checkboxes={[
+          {
+            name: "acceptTerms",
+            label: (
+              <>
+                I accept the{" "}
+                <Link href="/terms" className="underline underline-offset-4">
+                  Terms of Service
+                </Link>{" "}
+                and have read the{" "}
+                <Link href="/privacy" className="underline underline-offset-4">
+                  Privacy Policy
+                </Link>
+                .
+              </>
+            ),
+          },
+        ]}
         fields={[
           { name: "businessName", label: "Business name", autoComplete: "organization" },
           { name: "email", label: "Email", type: "email", autoComplete: "email" },

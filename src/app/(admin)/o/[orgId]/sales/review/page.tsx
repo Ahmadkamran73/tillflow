@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { ReviewFlag } from "@/lib/sync/process";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -47,13 +48,14 @@ export default async function SalesToReviewPage({
       <p className="max-w-prose text-sm">{t("sales.review.body")}</p>
 
       {result === "reviewed" ? (
-        <p key={n} role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t("sales.review.done")}
-        </p>
+        <FocusMessage
+          key={n}
+          message={t("sales.review.done")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
       ) : result ? (
-        <p key={n} role="alert" tabIndex={-1} autoFocus className="text-destructive text-sm">
-          {t("sales.review.error")}
-        </p>
+        <FocusMessage key={n} message={t("sales.review.error")} urgent />
       ) : null}
 
       {sales.length === 0 ? (

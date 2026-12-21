@@ -6,6 +6,7 @@ export {
   provisionOrganisation,
   requireBackOffice,
   requireRole,
+  requireSuperadmin,
   requireUser,
 } from "./session";
 export type { ApiAuth, AuthUser, Membership } from "./session";

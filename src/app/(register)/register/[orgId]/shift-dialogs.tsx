@@ -377,7 +377,11 @@ export function ShiftClosedDialog({
   onDone: () => void;
 }) {
   return (
-    <Modal title={t("shift.closedTitle")} description={t("shift.closedBody")} onClose={() => {}}>
+    <Modal
+      title={t("shift.closedTitle")}
+      description={`${t("shift.overShort")}: ${overShortText(closed.overShortCents)}. ${t("shift.closedBody")}`}
+      onClose={() => {}}
+    >
       <dl className="flex flex-col gap-1 text-sm">
         <div className="flex justify-between gap-4">
           <dt>{t("shift.expected")}</dt>
@@ -397,7 +401,7 @@ export function ShiftClosedDialog({
         <Button type="button" size="touch" variant="outline" onClick={onPrint}>
           {t("shift.print")}
         </Button>
-        <Button type="button" size="touch" autoFocus onClick={onDone}>
+        <Button type="button" size="touch" autoFocus data-first-focus onClick={onDone}>
           {t("shift.done")}
         </Button>
       </div>

@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { sendMail } from "@/lib/email";
+import { sendTemplate } from "@/lib/email/send";
 import { shiftZEmailData } from "@/lib/ops/db";
 import { formatCents } from "@/lib/money";
 import { zNumber } from "@/lib/shift-report";
@@ -61,7 +61,7 @@ const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)}%`;
 const signed = (c: number) => (c > 0 ? "+" : "") + formatCents(c);
 
 /** The Z as plain text, with only amounts and the shop's own names. No customer data is in a report. */
-export function zEmailText(d: ZEmailData): { subject: string; text: string } {
+export function zEmailText(d: ZEmailData): string {
   const r = d.report;
   const when = new Intl.DateTimeFormat("en-IE", {
     dateStyle: "medium",
@@ -103,10 +103,7 @@ export function zEmailText(d: ZEmailData): { subject: string; text: string } {
       "",
       `Check: ${d.review_flags.join(", ")} (the till's own figures differed from the server's).`,
     );
-  return {
-    subject: `[Tillflow] Z-report ${till} · ${d.org_name} · over/short ${signed(r.over_short_cents)}`,
-    text: lines.join("\n"),
-  };
+  return lines.join("\n");
 }
 
 /** Emails the stored Z of a shift to every owner. Throws when a send fails, so pg-boss retries. */
@@ -114,10 +111,10 @@ export async function sendShiftZ(shiftId: string): Promise<void> {
   const raw = await shiftZEmailData(shiftId);
   if (!raw) return;
   const d = emailData.parse(raw);
-  const { subject, text } = zEmailText(d);
+  const text = zEmailText(d);
   let failed = false;
   for (const to of d.emails) {
-    const r = await sendMail({ from: process.env.ALERT_FROM, to, subject, text });
+    const r = await sendTemplate({ to, template: "zReport", props: { text } });
     if (r === "failed") failed = true;
   }
   if (failed) throw new Error("Z-report email failed");

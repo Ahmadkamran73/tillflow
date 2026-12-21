@@ -44,9 +44,10 @@ beforeEach(() => {
 
 describe("Z email", () => {
   it("shows expected, counted and a signed over/short", () => {
-    const { subject, text } = zEmailText(data() as never);
-    expect(subject).toContain("Z0007");
-    expect(subject).toContain("-€2.00");
+    const text = zEmailText(data() as never);
+    // The shop name, Z number and over/short are in the body, never in the subject.
+    expect(text).toContain("Z0007");
+    expect(text).toContain("Over/short -€2.00");
     expect(text).toContain("Expected €118.00");
     expect(text).toContain("Counted €116.00");
     expect(text).toContain("VAT 23%");

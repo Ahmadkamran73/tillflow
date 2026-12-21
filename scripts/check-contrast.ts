@@ -45,6 +45,7 @@ const pairs: [string, string, number][] = [
   ["primary-foreground", "primary", 4.5],
   ["accent-foreground", "accent", 4.5],
   ["destructive", "background", 4.5],
+  ["background", "destructive", 4.5], // text on the solid destructive button
   ["destructive", "card", 4.5],
   ["success-foreground", "success", 4.5],
   ["info-foreground", "info", 4.5],

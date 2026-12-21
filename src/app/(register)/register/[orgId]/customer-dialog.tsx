@@ -105,11 +105,11 @@ export function CustomerDialog({
         body: JSON.stringify({ id: uuidv7(), ...form, consent }),
       });
       if (r.status === 409) {
-        showBad(["email"], true);
+        return showBad(["email"], true);
       } else if (r.status === 400) {
         const body = (await r.json().catch(() => ({}))) as { fields?: string[] };
         const fields = FIELD_ORDER.filter((k) => body.fields?.includes(k));
-        showBad(fields.length > 0 ? fields : ["name"]);
+        return showBad(fields.length > 0 ? fields : ["name"]);
       } else if (!r.ok) {
         setStatus(t("till.customer.failed"));
       } else {
@@ -159,7 +159,7 @@ export function CustomerDialog({
 
   return (
     <Modal title={t("till.customer.title")} onClose={onClose}>
-      <p ref={statusRef} role="status" tabIndex={-1} className="text-sm outline-none empty:hidden">
+      <p ref={statusRef} role="status" tabIndex={-1} className="text-sm outline-none empty:sr-only">
         {status}
       </p>
       {mode === "find" ? (

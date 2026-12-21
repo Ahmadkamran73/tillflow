@@ -4,8 +4,7 @@ import { presets } from "@/config/business-type-presets";
 import { authenticateDevice } from "@/lib/device/auth";
 import { parseFeedMeta, parseTenderMeta, mapTaxRates } from "@/lib/device/meta";
 import { deviceFeedMeta, deviceSaleCatalogAsOf, deviceTenderTypes } from "@/lib/device/service";
-import { sendMail } from "@/lib/email";
-import { t } from "@/lib/i18n";
+import { sendTemplate } from "@/lib/email/send";
 import { rateLimit } from "@/lib/rate-limit";
 import { serviceChargeWithin, settleTenders } from "@/lib/money";
 import { priceRows } from "@/lib/register/price-server";
@@ -16,18 +15,8 @@ import { rowsFromAsOf } from "@/lib/sync/as-of";
 export type EmailReceiptResult =
   { ok: true } | { ok: false; reason: "invalid" | "prices" | "rate" | "failed" | "unpaired" };
 
-/**
- * Receipts are sent from the platform mailbox (ALERT_FROM) but show the business name as the
- * sender, as customers expect. Gmail keeps the display name while forcing its own address.
- */
-function senderFor(businessName: string) {
-  const configured = process.env.ALERT_FROM ?? "";
-  const address = /<([^>]+)>/.exec(configured)?.[1] ?? configured;
-  return address ? { name: businessName.replace(/[\r\n"]/g, " ").trim(), address } : undefined;
-}
-
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Receipts go from the platform mailbox (EMAIL_FROM, else ALERT_FROM) with the business name as the
+// sender's display name, as customers expect: see `sendTemplate` in src/lib/email/send.ts.
 
 /**
  * Emails a receipt or VAT invoice for a paired till (identified by its device token, not a user
@@ -128,12 +117,16 @@ export async function emailReceipt(orgId: string, raw: unknown): Promise<EmailRe
     asInvoice: !!data.invoice,
   });
   const text = receiptText(receipt, 42, receiptLabels()).join("\n");
-  const result = await sendMail({
-    from: senderFor(org.name),
+  // The shop shows as the sender's name; the subject is fixed (no shop or customer details).
+  const result = await sendTemplate({
     to: data.to,
-    subject: t("receipt.emailSubject", { shop: receipt.business.name }),
-    text,
-    html: `<pre style="font:13px/1.35 ui-monospace,Menlo,Consolas,monospace">${escapeHtml(text)}</pre>`,
+    template: "receipt",
+    fromName: org.name,
+    props: {
+      text,
+      vatInvoice: !!data.invoice,
+      subject: data.invoice ? "Your VAT invoice" : "Your receipt",
+    },
   });
   return result === "sent" ? { ok: true } : { ok: false, reason: "failed" };
 }

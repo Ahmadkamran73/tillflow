@@ -218,6 +218,34 @@
       "when": 1791968521284,
       "tag": "0050_account_exports",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1792158859968,
+      "tag": "0054_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792505973110,
+      "tag": "0058_trial_ending_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796307449651,
+      "tag": "0060_account_closures",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796469521056,
+      "tag": "0063_platform_settings",
+      "breakpoints": true
     }
   ]
 }

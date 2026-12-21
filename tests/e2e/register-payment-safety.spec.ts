@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { config } from "dotenv";
-import postgres from "postgres";
+import { addProduct, sql } from "./fixtures";
 import {
-  buttonHydrated,
-  hydrated,
   openDashboard,
   openTill,
   signUpAndEnrol,
@@ -15,46 +12,6 @@ import {
 
 // Money must not be taken or recorded twice: a payment window cannot be abandoned while the sale
 // is being saved, and payments already taken survive the till locking itself.
-
-config({ path: ".env.local", quiet: true });
-// Reads as an administrator, so only ever a database on this machine.
-const host = new URL(process.env.DIRECT_URL ?? "postgres://unset").hostname;
-if (!["127.0.0.1", "localhost"].includes(host)) throw new Error("DIRECT_URL must be local");
-const sql = postgres(process.env.DIRECT_URL ?? "", { max: 2, onnotice: () => {} });
-
-async function saveProduct(page: Page) {
-  await page.getByRole("button", { name: "Save product" }).click();
-  await expect(page).toHaveURL(/\/products\?saved=1$/);
-}
-
-async function addProduct(
-  page: Page,
-  orgId: string,
-  p: { name: string; price: string; barcode?: string; age?: boolean },
-) {
-  await page.goto(`/o/${orgId}/products/new`);
-  await hydrated(page);
-  await page.getByLabel("Name").fill(p.name);
-  await page.getByLabel("Price (including VAT)").fill(p.price);
-  if (p.barcode) await page.getByLabel("Barcode").fill(p.barcode);
-  if (p.age) await page.getByLabel("Age-restricted (ask for ID)").check();
-  await saveProduct(page);
-}
-
-async function product(
-  page: Page,
-  orgId: string,
-  p: { name: string; price: string; category: string; vat: "CATERING" | "STANDARD" },
-) {
-  await page.goto(`/o/${orgId}/products/new`);
-  await hydrated(page);
-  await page.getByLabel("Name").fill(p.name);
-  await page.getByLabel("Category").selectOption({ label: p.category });
-  await page.getByLabel("VAT rate", { exact: true }).selectOption(p.vat);
-  await page.getByLabel("Price (including VAT)").fill(p.price);
-  await page.getByRole("button", { name: "Save product" }).click();
-  await expect(page).toHaveURL(/\/products\?saved=1$/);
-}
 
 test.use({ viewport: { width: 1024, height: 768 }, serviceWorkers: "block" });
 test.setTimeout(240_000);
@@ -124,6 +81,9 @@ test("the payment window cannot be left while the sale is still being saved and 
   await expect(tender).toBeVisible();
   await tender.getByRole("button", { name: "Cancel" }).click();
   await expect(tender).toBeVisible();
+  // Nor can a payment be taken off the sale that is already being recorded.
+  await tender.getByRole("button", { name: /^Remove/ }).dispatchEvent("click");
+  await expect(tender.getByRole("button", { name: /^Remove/ })).toHaveCount(1);
 
   release();
   await expect(page.getByRole("dialog", { name: "Sale complete" })).toBeVisible();
@@ -171,67 +131,4 @@ test("a card payment already taken is still there after the till locks itself", 
     ["card", 500],
     ["cash", 730],
   ]);
-});
-
-test("pressing Complete sale twice records one sale", async ({ page }) => {
-  const orgId = await till(page, "double-tap");
-  await page.evaluate(() => {
-    // A brief print: the sale is stored and the window is still open.
-    window.print = () => {
-      const until = Date.now() + 50;
-      while (Date.now() < until);
-    };
-  });
-  await button(page, /^Tea bags/).click();
-  await button(page, "Pay €12.30").first().click();
-  await button(page, "Card").click();
-  await button(page, "Approved on terminal").click();
-  await button(page, "Complete sale").dblclick();
-  await expect(page.getByRole("dialog", { name: "Sale complete" })).toBeVisible();
-  await page.waitForTimeout(10_000);
-  expect(await salesOf(orgId)).toBe(1);
-});
-
-test("a sale whose table cannot be closed afterwards is still finished, and said", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    window.print = () => {};
-  });
-  await signUpAndEnrol(page, uniqueEmail("restoclose"), "E2E restaurant close");
-  const orgId = await openDashboard(page, { type: "Restaurant (table service)" });
-  await product(page, orgId, { name: "Steak", price: "20.00", category: "Mains", vat: "CATERING" });
-  await page.goto(`/o/${orgId}/settings/floor-plan`);
-  await buttonHydrated(page, "Add table");
-  await page.getByRole("button", { name: "Add table" }).click();
-  await page.getByLabel("Table name").fill("T1");
-  await page.getByRole("button", { name: "Save floor plan" }).click();
-  await expect(page.getByRole("status")).toHaveText("Floor plan saved.");
-  await openTill(page, orgId);
-
-  await page.getByRole("button", { name: /^Table T1/ }).click();
-  await page.getByLabel("How many guests?").fill("2");
-  await page.getByRole("button", { name: "Open table", exact: true }).click();
-  await page.getByRole("button", { name: /^Steak/ }).click();
-  await page.getByRole("button", { name: "Pay €20.00" }).first().click();
-  await page.getByRole("button", { name: "Card", exact: true }).click();
-  await page.getByRole("button", { name: "Approved on terminal" }).click();
-
-  // The device stores the sale but then refuses to update the table.
-  await page.evaluate(() => {
-    const real = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args) {
-      if (this.name === "tabs") throw new DOMException("full", "QuotaExceededError");
-      return real.apply(this, args as Parameters<typeof real>);
-    };
-  });
-  await page.getByRole("button", { name: "Complete sale" }).click();
-  const done = page.getByRole("dialog", { name: "Sale complete" });
-  await expect(done).toBeVisible();
-  await expect(done).toContainText("Do not take payment again");
-  await expect
-    .poll(async () => (await sql`select 1 from sales where org_id = ${orgId}`).length, {
-      timeout: 60_000,
-    })
-    .toBe(1);
 });

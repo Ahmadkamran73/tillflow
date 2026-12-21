@@ -75,7 +75,7 @@ export default async function ShiftsPage({ params }: { params: Promise<{ orgId: 
         </div>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("shifts.title")}

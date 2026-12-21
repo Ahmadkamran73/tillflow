@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -79,9 +80,11 @@ export default async function ProductsPage({
       </div>
 
       {sp.saved ? (
-        <p role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t("catalog.saved")}
-        </p>
+        <FocusMessage
+          message={t("catalog.saved")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
       ) : null}
 
       <form method="get" role="search" className="flex flex-wrap items-end gap-3">

@@ -32,6 +32,10 @@ export async function sendMail(m: {
   subject: string;
   text: string;
   html?: string;
+  /** Where replies go (support@tillflow.ie); the From address is no-reply. */
+  replyTo?: string;
+  /** Files to attach (the invoice PDF). Never put customer data lists or exports here. */
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }): Promise<MailResult> {
   const host = process.env.SMTP_HOST;
   const user = process.env.SMTP_USER;
@@ -41,9 +45,11 @@ export async function sendMail(m: {
     await getTransport(host, user, pass).sendMail({
       from: m.from,
       to: m.to,
+      replyTo: m.replyTo,
       subject: m.subject.slice(0, 200),
       text: m.text,
       html: m.html,
+      attachments: m.attachments,
     });
     return "sent";
   } catch {

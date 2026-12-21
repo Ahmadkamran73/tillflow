@@ -247,21 +247,16 @@ export function SplitDialog({
             <Button
               size="icon-touch"
               variant="outline"
-              aria-label={`${t("split.partsLabel")} −`}
+              aria-label={t("split.fewerBills")}
               onClick={() => setPartsTo(parts - 1)}
             >
               −
             </Button>
-            <span
-              aria-labelledby="parts-label"
-              className="min-w-8 text-center text-lg font-semibold tabular-nums"
-            >
-              {parts}
-            </span>
+            <span className="min-w-8 text-center text-lg font-semibold tabular-nums">{parts}</span>
             <Button
               size="icon-touch"
               variant="outline"
-              aria-label={`${t("split.partsLabel")} +`}
+              aria-label={t("split.moreBills")}
               onClick={() => setPartsTo(parts + 1)}
             >
               +
@@ -285,16 +280,30 @@ export function SplitDialog({
                       <Button
                         size="icon-touch"
                         variant="outline"
-                        aria-label={`${l.name}, ${t("split.partName", { n: p + 1 })} −`}
+                        aria-label={t("split.takeOne", {
+                          name: l.name,
+                          part: t("split.partName", { n: p + 1 }),
+                        })}
                         onClick={() => step(i, p, -1)}
                       >
                         −
                       </Button>
-                      <span className="min-w-6 text-center font-semibold tabular-nums">{n}</span>
+                      <span
+                        role="status"
+                        className="min-w-6 text-center font-semibold tabular-nums"
+                      >
+                        <span className="sr-only">
+                          {l.name}, {t("split.partName", { n: p + 1 })}:{" "}
+                        </span>
+                        {n}
+                      </span>
                       <Button
                         size="icon-touch"
                         variant="outline"
-                        aria-label={`${l.name}, ${t("split.partName", { n: p + 1 })} +`}
+                        aria-label={t("split.addOne", {
+                          name: l.name,
+                          part: t("split.partName", { n: p + 1 }),
+                        })}
                         onClick={() => step(i, p, 1)}
                       >
                         +
@@ -317,7 +326,7 @@ export function SplitDialog({
             <Button
               size="icon-touch"
               variant="outline"
-              aria-label={`${t("split.payersLabel")} −`}
+              aria-label={t("split.fewerPayers")}
               onClick={() => setPayers((n) => Math.max(2, n - 1))}
             >
               −
@@ -331,7 +340,7 @@ export function SplitDialog({
             <Button
               size="icon-touch"
               variant="outline"
-              aria-label={`${t("split.payersLabel")} +`}
+              aria-label={t("split.morePayers")}
               onClick={() => setPayers((n) => Math.min(10, n + 1))}
             >
               +

@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,15 +42,11 @@ export default async function MyPinPage({
       <p className="text-sm font-medium">{data?.pin_set_at ? t("pin.hasPin") : t("pin.noPin")}</p>
 
       {message && (
-        <p
-          role={message.ok ? "status" : "alert"}
-          tabIndex={-1}
-          autoFocus
-          className={message.ok ? "rounded-lg border p-3 text-sm" : "text-destructive text-sm"}
-        >
-          {t(message.key)}
-          {result === "invalid" ? ` ${t("pin.body")}` : ""}
-        </p>
+        <FocusMessage
+          message={`${t(message.key)}${result === "invalid" ? ` ${t("pin.body")}` : ""}`}
+          urgent={!message.ok}
+          className={message.ok ? "rounded-lg border p-3" : ""}
+        />
       )}
 
       <form action={savePinAction} className="flex flex-col gap-4">

@@ -16,7 +16,7 @@ import {
 
 config({ path: ".env.local", quiet: true });
 const sql = postgres(process.env.DIRECT_URL ?? "", { max: 2, onnotice: () => {} });
-test.afterAll(() => sql.end());
+// No sql.end() here: with fullyParallel a worker can run an afterAll while a later test of this file still needs the connection (CONNECTION_ENDED); the worker process exit closes it.
 
 test.use({ viewport: { width: 1024, height: 768 } });
 test.setTimeout(150_000);
@@ -189,6 +189,7 @@ test("an owner without two-step verification must type the password again for th
   await page.getByLabel("Business name").fill("Export password shop");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel(/I accept the/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("Check your email");
   await page.goto(await emailedLink(email)); // an emailed link is not a password sign-in

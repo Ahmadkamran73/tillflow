@@ -12,6 +12,7 @@ const good = {
   email: "Owner@Example.ie ",
   password: "Correct-horse-9",
   businessName: " Corner Shop ",
+  acceptTerms: "on",
 };
 
 describe("signUpInput", () => {
@@ -29,6 +30,11 @@ describe("signUpInput", () => {
     ["over 72 characters", "Aa1".repeat(25)],
   ])("rejects a password that is %s", (_name, password) => {
     expect(signUpInput.safeParse({ ...good, password }).success).toBe(false);
+  });
+
+  it("needs the terms box ticked", () => {
+    expect(signUpInput.safeParse({ ...good, acceptTerms: "" }).success).toBe(false);
+    expect(signUpInput.safeParse({ ...good, acceptTerms: "yes" }).success).toBe(false);
   });
 
   it("rejects a bad email and an empty or oversized business name", () => {

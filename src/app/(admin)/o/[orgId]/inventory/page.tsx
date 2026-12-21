@@ -123,7 +123,7 @@ export default async function InventoryPage({
         </div>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("inventory.listLabel")}

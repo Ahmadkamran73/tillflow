@@ -2,6 +2,7 @@ import { v7 as uuidv7 } from "uuid";
 import type { Cart } from "./cart";
 import type { LocalSale, LocalTender, RegisterDb } from "./db";
 import type { Feed } from "./feed";
+import { paidTabKey } from "./tabs";
 
 /** "Till 1 · 000042" */
 export const receiptNo = (registerName: string, seq: number) =>
@@ -28,6 +29,8 @@ export async function completeSale(
     /** The customer rung up for, if one was picked. */
     customerId?: string;
     tabId?: string;
+    /** The open tab (or part of a split one) this sale pays, on this device. */
+    paidTabId?: string;
     cart: Cart;
     tenders: LocalTender[];
     roundCash?: boolean;
@@ -70,6 +73,12 @@ export async function completeSale(
     // its card payments) behind to be restored and rung up a second time.
     await db.meta.delete("currentCart");
     await db.meta.delete("tenderDraft");
+    // Written with the sale: a paid table must never be billed again, even if closing it fails.
+    if (input.paidTabId)
+      await db.meta.put({
+        key: paidTabKey(input.paidTabId),
+        value: { cashierUserId: input.cashierUserId },
+      });
     if (input.exchangeRefundId) await db.meta.delete("exchangeDraft");
     return sale;
   });

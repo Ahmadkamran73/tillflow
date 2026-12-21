@@ -18,7 +18,7 @@ import {
 
 config({ path: ".env.local", quiet: true });
 const sql = postgres(process.env.DIRECT_URL ?? "", { max: 2, onnotice: () => {} });
-test.afterAll(() => sql.end());
+// No sql.end() here: with fullyParallel a worker can run an afterAll while a later test of this file still needs the connection (CONNECTION_ENDED); the worker process exit closes it.
 
 test.use({ viewport: { width: 1024, height: 768 } });
 test.setTimeout(180_000);
@@ -128,6 +128,9 @@ test("table of four: two courses, split by seat, one pays card with a tip, one p
   // A sent line has no Remove, only Void (which needs a manager).
   await expect(page.getByRole("button", { name: "Remove Soup" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Void Soup" })).toHaveCount(2);
+  // +/- stay focusable on a sent line, and say why nothing happens (aria-disabled: force the click).
+  await page.getByRole("button", { name: "Add one Soup" }).first().dispatchEvent("click");
+  await expect(page.getByText("Soup is already sent. Use Void to take it off.")).toBeVisible();
 
   // Fire the next course: the mains go to the kitchen with FIRE.
   await page.getByRole("button", { name: "Fire next course" }).click();
@@ -280,6 +283,16 @@ test("a partial refund returns the service charge pro rata, at the item's rate",
   await page.getByRole("button", { name: "Open table", exact: true }).click();
   await page.getByRole("button", { name: /^Steak/ }).click();
   await page.getByRole("button", { name: /^Steak/ }).click();
+
+  // Split evenly: each share is said in the payment window itself, where it is needed.
+  await page.getByRole("button", { name: "Bill", exact: true }).click();
+  await page.getByRole("button", { name: "Evenly", exact: true }).click();
+  await expect(page.getByRole("button", { name: "One payer more" })).toBeVisible();
+  await page.getByRole("button", { name: "Pay evenly" }).click();
+  const takePayment = page.getByRole("dialog", { name: "Take payment" });
+  await expect(takePayment).toHaveAccessibleDescription(/^Each pays €22\.00/);
+  await takePayment.getByRole("button", { name: "Cancel" }).click();
+
   await page.getByRole("button", { name: "Pay €44.00" }).first().click();
   await page.getByRole("button", { name: "Card", exact: true }).click();
   await page.getByRole("button", { name: "Approved on terminal" }).click();
@@ -338,4 +351,55 @@ test("a partial refund returns the service charge pro rata, at the item's rate",
   const [sale] = await sql`select amount_due_cents, vat_cents from sales where org_id = ${orgId}`;
   expect(sum!.gross).toBe(sale!.amount_due_cents);
   expect(sum!.vat).toBe(sale!.vat_cents);
+});
+
+test("a sale whose table cannot be closed afterwards is still finished, and said", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await signUpAndEnrol(page, uniqueEmail("restoclose"), "E2E restaurant close");
+  const orgId = await openDashboard(page, { type: "Restaurant (table service)" });
+  await product(page, orgId, { name: "Steak", price: "20.00", category: "Mains", vat: "CATERING" });
+  await page.goto(`/o/${orgId}/settings/floor-plan`);
+  await buttonHydrated(page, "Add table");
+  await page.getByRole("button", { name: "Add table" }).click();
+  await page.getByLabel("Table name").fill("T1");
+  await page.getByRole("button", { name: "Save floor plan" }).click();
+  await expect(page.getByRole("status")).toHaveText("Floor plan saved.");
+  await openTill(page, orgId);
+
+  await page.getByRole("button", { name: /^Table T1/ }).click();
+  await page.getByLabel("How many guests?").fill("2");
+  await page.getByRole("button", { name: "Open table", exact: true }).click();
+  await page.getByRole("button", { name: /^Steak/ }).click();
+  await page.getByRole("button", { name: "Pay €20.00" }).first().click();
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
+
+  // The device stores the sale but then refuses to update the table.
+  await page.evaluate(() => {
+    const real = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args) {
+      if (this.name === "tabs") throw new DOMException("full", "QuotaExceededError");
+      return real.apply(this, args as Parameters<typeof real>);
+    };
+  });
+  await page.getByRole("button", { name: /^Exact/ }).click();
+  const done = page.getByRole("dialog", { name: "Sale complete" });
+  await expect(done).toBeVisible();
+  const warning = done.getByRole("alert").filter({ hasText: "Do not take payment again" });
+  await expect(warning).toBeVisible();
+  await done.getByRole("button", { name: "Print receipt" }).click();
+  await expect(done.getByRole("status")).not.toBeEmpty();
+  await expect(warning).toBeVisible();
+
+  // The paid table cannot be billed again, and the old cash payment is not waiting for it.
+  await done.getByRole("button", { name: "New sale" }).click();
+  await expect(page.getByRole("button", { name: /^Table T1, free/i })).toBeVisible();
+  await expect
+    .poll(async () => (await sql`select 1 from sales where org_id = ${orgId}`).length, {
+      timeout: 60_000,
+    })
+    .toBe(1);
 });

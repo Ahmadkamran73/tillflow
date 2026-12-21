@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -37,9 +38,11 @@ export default async function ModifierGroupsPage({
       </div>
 
       {saved ? (
-        <p role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t("modifiers.saved")}
-        </p>
+        <FocusMessage
+          message={t("modifiers.saved")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
       ) : null}
 
       {groups.length === 0 ? (

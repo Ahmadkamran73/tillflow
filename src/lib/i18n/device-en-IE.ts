@@ -9,6 +9,13 @@ export const deviceEnIE = {
   "pair.submit": "Pair this till",
   "pair.working": "Pairing…",
   "pair.network": "Could not reach the server. Check the internet connection and try again.",
+  "pair.otherShopTitle": "This browser is a till for another business",
+  "pair.otherShopBody":
+    "It was paired with a pairing code, and a paired browser stays that till whoever is signed in. To use it for a different business, forget this till and pair it again with a new code from that business.",
+  "pair.openThatTill": "Open this browser's till",
+  "pair.forgetTill": "Forget this till and pair again",
+  "pair.forgetHint":
+    "The till stays registered for its business until a manager revokes it in Settings, Tills.",
   "pair.invalid": "That code is not valid or has expired. Ask a manager for a new one.",
 
   // Lock screen
@@ -59,6 +66,9 @@ export const deviceEnIE = {
   "register.unpairedBody":
     "The server no longer knows this device. Sales already rung up are safe on it. Ask a manager for a pairing code to carry on.",
   "register.unpairedAction": "Pair this till",
+  "register.readOnlyNotice":
+    "This business is read-only because an invoice is unpaid. You can look at everything, but sales are switched off until it is paid. Nothing is lost.",
+  "register.readOnlyPay": "Read-only: unpaid invoice",
   "register.signedOutNotice":
     "This till is no longer paired with the server. Sales are safe on this device; pair it again to send them.",
 

@@ -16,7 +16,12 @@ const password = z
 export const businessName = z.string().trim().min(1, "Enter your business name.").max(120);
 
 export const createOrganisationInput = z.object({ businessName });
-export const signUpInput = z.object({ email, password, businessName });
+export const signUpInput = z.object({
+  email,
+  password,
+  businessName,
+  acceptTerms: z.literal("on", { error: "Tick the box to accept the Terms and Privacy Policy." }),
+});
 export const signInInput = z.object({ email, password: z.string().min(1).max(72) });
 export const emailOnlyInput = z.object({ email });
 export const resetPasswordInput = z

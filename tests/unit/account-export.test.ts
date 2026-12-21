@@ -154,7 +154,7 @@ describe("account export job", () => {
       "owner@example.com",
     ]);
     expect(sent[0]!.subject).toContain("was requested");
-    expect(sent[0]!.text).toContain("never sent by email");
+    expect(sent[0]!.text.replace(/\s+/g, " ")).toContain("never sent by email");
     expect(sent[0]!.text).not.toMatch(/\.zip|settings\/export/);
     const mail = sent[2]!;
     expect(mail.text).toContain("/o/o1/settings/export");

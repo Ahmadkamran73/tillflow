@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,14 +53,12 @@ export default async function TillsPage({
       <p className="text-muted-foreground max-w-prose text-sm">{t("tills.body")}</p>
 
       {message && (
-        <p
-          role={message.ok ? "status" : "alert"}
-          tabIndex={-1}
-          autoFocus
-          className={message.ok ? "rounded-lg border p-3 text-sm" : "text-destructive text-sm"}
-        >
-          {t(message.key)}
-        </p>
+        <FocusMessage
+          once // pairing and revoking refresh this page while their own message or window has focus
+          message={t(message.key)}
+          urgent={!message.ok}
+          className={message.ok ? "rounded-lg border p-3" : ""}
+        />
       )}
 
       <TillsManager orgId={orgId} tills={tills} />

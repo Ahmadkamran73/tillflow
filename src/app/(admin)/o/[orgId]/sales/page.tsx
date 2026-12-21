@@ -148,7 +148,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
           <p className="text-sm">{t("sales.byTenderNone")}</p>
         ) : (
           <div
-            className="overflow-x-auto"
+            className="overflow-x-auto [&>div]:overflow-visible"
             role="region"
             tabIndex={0}
             aria-label={t("sales.byTender")}
@@ -196,7 +196,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
           <p className="text-sm">{t("sales.refundsByTenderNone")}</p>
         ) : (
           <div
-            className="overflow-x-auto"
+            className="overflow-x-auto [&>div]:overflow-visible"
             role="region"
             tabIndex={0}
             aria-label={t("sales.refundsByTender")}
@@ -244,7 +244,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
           <p className="text-sm">{t("sales.refundsNone")}</p>
         ) : (
           <div
-            className="overflow-x-auto"
+            className="overflow-x-auto [&>div]:overflow-visible"
             role="region"
             tabIndex={0}
             aria-label={t("sales.refunds")}
@@ -274,7 +274,9 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
                         String(r.receipt_seq as number).padStart(6, "0")}
                     </TableHead>
                     <TableCell>{time.format(new Date(r.completed_at as string))}</TableCell>
-                    <TableCell>{t(`refund.kind.${r.kind as "refund" | "void" | "exchange"}`)}</TableCell>
+                    <TableCell>
+                      {t(`refund.kind.${r.kind as "refund" | "void" | "exchange"}`)}
+                    </TableCell>
                     <TableCell>{cashierName.get(r.cashier_user_id as string) ?? "-"}</TableCell>
                     <TableCell className="font-mono">
                       {originalNo.get(r.original_sale_id as string) ?? "-"}
@@ -330,7 +332,7 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
         </div>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("sales.title")}

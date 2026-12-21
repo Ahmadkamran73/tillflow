@@ -102,7 +102,7 @@ export default async function CustomerPage({
           <p className="text-muted-foreground text-sm">{t("customers.history.none")}</p>
         ) : (
           <div
-            className="surface-panel overflow-x-auto"
+            className="surface-panel overflow-x-auto [&>div]:overflow-visible"
             role="region"
             tabIndex={0}
             aria-label={t("customers.history.title")}

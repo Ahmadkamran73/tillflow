@@ -1,3 +1,4 @@
+import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -59,17 +60,18 @@ export default async function StaffPage({
       </Link>
 
       {result && done[result] ? (
-        <p key={n} role="status" tabIndex={-1} autoFocus className="rounded-lg border p-3 text-sm">
-          {t(done[result])}
-        </p>
+        <FocusMessage
+          key={n}
+          message={t(done[result])}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
       ) : result ? (
-        <p key={n} role="alert" tabIndex={-1} autoFocus className="text-destructive text-sm">
-          {t("staff.error")}
-        </p>
+        <FocusMessage key={n} message={t("staff.error")} urgent />
       ) : null}
 
       <div
-        className="surface-panel overflow-x-auto"
+        className="surface-panel overflow-x-auto [&>div]:overflow-visible"
         role="region"
         tabIndex={0}
         aria-label={t("staff.title")}
