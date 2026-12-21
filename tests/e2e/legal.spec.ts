@@ -60,6 +60,7 @@ test("an owner can download their own data and close then cancel the closure", a
   await page.getByRole("button", { name: "Close this account" }).click();
   await expect(page.getByText("The name does not match")).toBeVisible();
   await expect(page.locator("p[role=alert]")).toContainText("name does not match");
+  await expect(page.getByLabel(/Type the business name/)).toBeFocused();
   expect(
     (await sql`select count(*)::int as n from account_closures where org_id = ${orgId}`)[0]!.n,
   ).toBe(0);

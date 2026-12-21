@@ -15,19 +15,22 @@ export function FocusMessage({
   id,
   className = "",
   once = false,
+  focusId,
 }: {
   message: string;
   urgent: boolean;
   id?: string;
   className?: string;
   once?: boolean;
+  /** Focus this field instead: the one to correct, which must be described by the message. */
+  focusId?: string;
 }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const focused = useRef("");
   useEffect(() => {
     if (!message || (once && focused.current === message)) return;
     focused.current = message;
-    ref.current?.focus();
+    (focusId ? document.getElementById(focusId) : ref.current)?.focus();
   });
   return (
     <p
