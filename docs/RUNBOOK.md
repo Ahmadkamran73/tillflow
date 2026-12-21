@@ -68,6 +68,30 @@ Only the owner decides. Steps: stop writes first (stop the app in hPanel; there 
 | Daily error digest has an unexpected new error  | New fingerprint                                          | Read it in `error_events` (no personal data is stored in it). Fix, or open an issue.                                                                                    |
 | A shop reports another shop's data              | Possible tenant-isolation failure                        | Treat as a security incident (section 6) immediately.                                                                                                                   |
 
+### Stuck sync, step by step
+
+1. Ask the shop what the till's status pill says: Online, Offline (n waiting) or Syncing. "Offline (n waiting)" with working internet means the till cannot reach the server: check `/api/health` first.
+2. Back office > Sales > Needs attention. A rejected sale shows the reason (for example `price_mismatch`, `unknown_item`, `short_tender`, `org_read_only`). Try again re-runs the server check; Mark resolved needs a note. Never delete.
+3. "Signed out" on the till: the pairing was revoked or the cookie was cleared. Settings > Tills > pair again; sales still waiting in that browser are kept and send after pairing, but clearing the browser's site data loses them.
+4. A sale rejected as `org_read_only` was rung up while the business was paused: unpause, then Try again.
+5. Nothing waiting on the till but the sale is missing on the server: look for the receipt number in Sales (it may be under another till), then in `sync_rejections`. If it is in neither, treat it as lost and tell the owner at once (incident record, section 7).
+
+### Unmatched bank transfers
+
+1. Super-admin > Billing > upload the bank statement CSV. The matcher suggests an invoice for each line by payment reference (the reference has a check character, so a typo is caught).
+2. No suggestion: look for the invoice number or business name in the transfer text; confirm the amount equals the invoice total (including VAT). Never match on the amount alone.
+3. Underpaid, overpaid or paid twice: do not Mark as paid. Write to the owner, and keep the line in a note until it is settled (an overpayment is a refund by bank transfer, outside the app). **[CONFIRM]** the policy with the accountant.
+4. No invoice for the reference: ask the payer which business it is for; do not guess.
+5. Mark as paid needs the bank reference; it is audit-logged and reopens a paused business.
+
+### Contacting pilot shops
+
+Phone first for anything that stops trading (till down, cannot sell), then email the written summary. Say what happened, what is affected (and what is not), what the shop should do now, and when you will update them. During an outage use the same wording for every shop. Keep a short log of who was told and when in the incident record (section 7). **[CONFIRM]** phone numbers and support hours (section 10).
+
+### Public status page
+
+Link in the app footer: **[CONFIRM]** URL (a public status page from the uptime monitor). When an incident starts, post a one-line notice there before you fix anything.
+
 ## 6. Security incident and personal data breach
 
 1. **Contain.** Revoke the affected sessions or tills, rotate the secret that may be exposed (section 8), pause the affected business only if needed. Preserve logs; do not delete evidence.
@@ -85,6 +109,24 @@ Keep one short entry per incident in `docs/STATUS.md` (or a linked file): start 
 - The Supabase database password, the `tillflow_ops` role password, SMTP credentials, `BILLING_*` bank details and `SUPERADMIN_IP_ALLOWLIST` are the sensitive ones. Rotate on staff changes.
 - Super-admin needs the IP allowlist, a `platform_admins` row and a two-step sign-in. If you are locked out, edit the allowlist in the environment settings; do not loosen it to "any".
 - Claude Code never gets production credentials (CLAUDE.md).
+
+### Rotating a key, step by step
+
+| Secret | Where it lives | Rotate by |
+
+| --- | --- | --- |
+
+| Supabase database password and the `tillflow_ops` password | Supabase dashboard (SQL editor for the role), Hostinger environment, GitHub environment secrets | Change at Supabase, update `DIRECT_URL`, `JOBS_DATABASE_URL` and the app's database URLs in Hostinger and GitHub, redeploy, check `/api/health` (database and jobs ok) |
+
+| SMTP password | Hostinger environment, Supabase Auth SMTP settings | Create the new app password, update both places, send a test (sign-up email), revoke the old one |
+
+| `SUPABASE_ACCESS_TOKEN` (personal `sbp_` token) | GitHub environment secrets | Create a new token, update GitHub, re-run the staging migrate workflow, delete the old token |
+
+| `BILLING_*`, `SUPERADMIN_IP_ALLOWLIST` | Hostinger environment | Edit and redeploy; check an invoice PDF and the super-admin page |
+
+| Serving-token signing key (`ops.signing_keys`) | Database | Needs a migration; tokens issued before it stop working and tills ask for the PIN again. Ask before doing this. |
+
+After any rotation: `/api/health` ok, one sign-in, one till unlock, and look at `error_events` for a new error.
 
 ## 9. Routine jobs only a person can do
 
