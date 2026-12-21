@@ -99,7 +99,7 @@ export default async function AdminBillingPage({
         <p className="text-muted-foreground text-sm">{t("admin.billing.empty")}</p>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t(`admin.billing.filter.${filter}`)}

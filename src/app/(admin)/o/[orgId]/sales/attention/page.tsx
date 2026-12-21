@@ -107,7 +107,7 @@ export default async function AttentionPage({
         </div>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("attention.title")}

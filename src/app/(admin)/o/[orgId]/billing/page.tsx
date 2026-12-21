@@ -133,10 +133,7 @@ export default async function BillingPage({
                   <span className="font-mono font-medium tabular-nums">
                     {formatCents(out.total_cents)}
                   </span>
-                  <CopyButton
-                    value={centsToInput(out.total_cents)}
-                    what={t("billing.amount")}
-                  />
+                  <CopyButton value={centsToInput(out.total_cents)} what={t("billing.amount")} />
                 </dd>
                 <dt className="text-muted-foreground">{t("billing.reference")}</dt>
                 <dd className="flex flex-wrap items-center gap-3">
@@ -157,7 +154,7 @@ export default async function BillingPage({
           <p className="text-muted-foreground text-sm">{t("billing.none")}</p>
         ) : (
           <div
-            className="surface-panel overflow-x-auto"
+            className="surface-panel overflow-x-auto [&>div]:overflow-visible"
             role="region"
             tabIndex={0}
             aria-label={t("billing.history")}

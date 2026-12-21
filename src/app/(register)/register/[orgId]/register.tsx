@@ -2341,6 +2341,7 @@ export function Register({ orgId }: { orgId: string }) {
                             aria-label={t("register.decrease", { name: l.name })}
                             aria-disabled={!!l.sentAt}
                             onClick={() => {
+                              if (l.sentAt) return say(t("tab.sentLocked", { name: l.name }));
                               dispatch({ type: "qty", id: l.id, delta: -1 });
                               // Taking the last one removes the line, and this button with it.
                               if (l.qty === 1 && !l.sentAt) {
@@ -2362,7 +2363,10 @@ export function Register({ orgId }: { orgId: string }) {
                             variant="outline"
                             aria-label={t("register.increase", { name: l.name })}
                             aria-disabled={!!l.sentAt}
-                            onClick={() => dispatch({ type: "qty", id: l.id, delta: 1 })}
+                            onClick={() => {
+                              if (l.sentAt) return say(t("tab.sentLocked", { name: l.name }));
+                              dispatch({ type: "qty", id: l.id, delta: 1 });
+                            }}
                           >
                             <PlusIcon aria-hidden />
                           </Button>

@@ -128,6 +128,9 @@ test("table of four: two courses, split by seat, one pays card with a tip, one p
   // A sent line has no Remove, only Void (which needs a manager).
   await expect(page.getByRole("button", { name: "Remove Soup" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Void Soup" })).toHaveCount(2);
+  // +/- stay focusable on a sent line, and say why nothing happens (aria-disabled: force the click).
+  await page.getByRole("button", { name: "Add one Soup" }).first().dispatchEvent("click");
+  await expect(page.getByText("Soup is already sent. Use Void to take it off.")).toBeVisible();
 
   // Fire the next course: the mains go to the kitchen with FIRE.
   await page.getByRole("button", { name: "Fire next course" }).click();

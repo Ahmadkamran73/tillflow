@@ -30,7 +30,7 @@ export default async function ViewStaff({ params }: { params: Promise<{ orgId: s
         <p className="text-muted-foreground text-sm">{t("superadmin.view.empty")}</p>
       ) : (
         <div
-          className="surface-panel"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("superadmin.view.staff")}

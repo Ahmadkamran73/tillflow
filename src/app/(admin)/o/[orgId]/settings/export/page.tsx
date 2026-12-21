@@ -79,7 +79,7 @@ export default async function AccountExportPage({
         <p className="text-muted-foreground text-sm">{t("accountExport.none")}</p>
       ) : (
         <div
-          className="surface-panel overflow-x-auto"
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
           role="region"
           tabIndex={0}
           aria-label={t("accountExport.history")}

@@ -54,6 +54,7 @@ export const restaurantEnIE = {
   "tab.lineInfo": "Seat {seat} · Course {course}",
   "tab.sent": "Sent",
   "tab.void": "Void",
+  "tab.sentLocked": "{name} is already sent. Use Void to take it off.",
   "tab.voidLine": "Void {name}",
   "tab.voidReason":
     "Taking {name} off an order already sent to the kitchen needs a manager or owner PIN.",
