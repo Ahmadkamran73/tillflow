@@ -26,11 +26,30 @@ export default async function LoginPage({
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Log in</h1>
+      <h1 className="text-title font-semibold tracking-tight">
+        Log in
+        <span className="text-muted-foreground block">to your shop&apos;s workspace.</span>
+      </h1>
       {error && ERRORS[error] ? (
         <p role="alert" className="text-destructive text-sm">
           {ERRORS[error]}
         </p>
+      ) : null}
+
+      {google ? (
+        <>
+          <form action={signInWithGoogleAction}>
+            <Button type="submit" variant="outline" className="h-12 w-full">
+              Continue with Google
+            </Button>
+            <p className="text-muted-foreground mt-2 text-sm">For owners and managers.</p>
+          </form>
+          <div className="text-muted-foreground flex items-center gap-3 text-sm" aria-hidden>
+            <span className="bg-border h-px flex-1" />
+            or use your email
+            <span className="bg-border h-px flex-1" />
+          </div>
+        </>
       ) : null}
 
       <AuthForm
@@ -48,34 +67,27 @@ export default async function LoginPage({
         ]}
       />
 
-      {google ? (
-        <form action={signInWithGoogleAction}>
-          <Button type="submit" variant="outline" className="h-12 w-full">
-            Continue with Google
-          </Button>
-          <p className="text-muted-foreground mt-2 text-sm">For owners and managers.</p>
-        </form>
-      ) : null}
-
-      <nav aria-label="Other ways in" className="flex flex-col gap-2 text-sm">
+      <nav aria-label="Other ways in" className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <Link
+            href="/signup"
+            className="inline-flex min-h-12 items-center font-medium underline underline-offset-4"
+          >
+            Create an account
+          </Link>
+          <Link
+            href="/forgot-password"
+            className="inline-flex min-h-12 items-center underline underline-offset-4"
+          >
+            Forgot your password?
+          </Link>
+        </div>
         <Link
           href="/magic-link"
           className="inline-flex min-h-12 items-center underline underline-offset-4"
         >
           Email me a sign-in link
         </Link>
-        <Link
-          href="/forgot-password"
-          className="inline-flex min-h-12 items-center underline underline-offset-4"
-        >
-          Forgot your password?
-        </Link>
-        <span>
-          New to Tillflow?{" "}
-          <Link href="/signup" className="underline underline-offset-4">
-            Create an account
-          </Link>
-        </span>
       </nav>
     </>
   );
