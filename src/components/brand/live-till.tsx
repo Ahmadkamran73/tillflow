@@ -20,17 +20,23 @@ const ITEMS = [
 const LAST = 6;
 const TIMINGS = [1400, 1000, 1000, 1000, 1600, 1800, 2800];
 
+const QUERY = "(prefers-reduced-motion: reduce)";
+
+// Some environments (older browsers, jsdom) have no matchMedia: treat that as "animate".
+function reducedMotion() {
+  return typeof window.matchMedia === "function" && window.matchMedia(QUERY).matches;
+}
+
+function subscribeReducedMotion(notify: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const query = window.matchMedia(QUERY);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
 export function LiveTill({ className }: { className?: string }) {
   const [step, setStep] = useState(0);
-  const still = useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
+  const still = useSyncExternalStore(subscribeReducedMotion, reducedMotion, () => false);
 
   useEffect(() => {
     if (still) return;
