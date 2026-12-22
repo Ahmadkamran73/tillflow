@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandMark } from "./_components/brand-mark";
 import { Showcase } from "./_components/showcase";
 
@@ -10,7 +11,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
       <Showcase />
-      <main className="bg-background flex items-center justify-center px-4 py-10 sm:px-8">
+      <main
+        className="bg-background relative flex items-center justify-center px-4 py-20 sm:px-8"
+        style={{
+          backgroundImage: "radial-gradient(var(--border) 1.2px, transparent 1.2px)",
+          backgroundSize: "22px 22px",
+        }}
+      >
+        <ThemeToggle className="absolute top-4 right-4 sm:right-6" />
         <div className="bg-card flex w-full max-w-md flex-col gap-6 rounded-2xl border p-6 shadow-sm sm:p-8">
           <Link href="/" className="inline-flex min-h-12 w-fit items-center gap-2.5">
             <BrandMark />
