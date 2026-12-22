@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { isGoogleAuthEnabled } from "@/lib/auth";
@@ -7,10 +8,26 @@ import { AuthForm } from "../_components/auth-form";
 
 export const metadata: Metadata = { title: "Create account · Tillflow POS" };
 
+const BENEFITS = [
+  "14 days free, no card needed",
+  "Irish VAT rates built in",
+  "Keeps selling when you are offline",
+] as const;
+
 export default function SignUpPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+      <div className="flex flex-col gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
+        <ul className="text-muted-foreground flex flex-col gap-1.5 text-sm">
+          {BENEFITS.map((b) => (
+            <li key={b} className="flex items-center gap-2">
+              <CheckIcon aria-hidden className="text-ember size-4 shrink-0" />
+              {b}
+            </li>
+          ))}
+        </ul>
+      </div>
       <AuthForm
         action={signUpAction}
         submitLabel="Create account"
