@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FitScale } from "@/components/brand/fit-scale";
 import { LiveTill } from "@/components/brand/live-till";
 import { BrandMark } from "./brand-mark";
 
@@ -8,15 +9,15 @@ import { BrandMark } from "./brand-mark";
  */
 export function Showcase() {
   return (
-    <div className="relative hidden flex-col justify-between overflow-hidden bg-[#0f0f0e] p-10 text-[#eceae4] lg:sticky lg:top-0 lg:flex lg:h-screen">
+    <div className="relative hidden flex-col gap-6 overflow-hidden bg-[#0f0f0e] p-10 text-[#eceae4] lg:sticky lg:top-0 lg:flex lg:h-screen">
       <Link href="/" className="inline-flex min-h-12 w-fit items-center gap-2.5">
         <BrandMark onDark />
         <span className="font-heading text-lg font-semibold tracking-tight">Tillflow POS</span>
       </Link>
 
-      <div className="mx-auto w-full max-w-md origin-center lg:scale-[1.1] xl:scale-[1.3] 2xl:-translate-y-6 2xl:scale-[1.55]">
+      <FitScale max={1.55} className="flex-1">
         <LiveTill />
-      </div>
+      </FitScale>
 
       <ul className="font-heading max-w-md space-y-1.5 text-lg leading-snug text-[#a8a59d] 2xl:max-w-xl 2xl:text-2xl">
         <li>VAT worked out per line, at the right Irish rate.</li>
