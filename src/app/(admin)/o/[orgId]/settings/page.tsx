@@ -44,7 +44,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ orgId
         <span>
           {t("mfa.status")} <strong>{user.hasVerifiedFactor ? t("mfa.on") : t("mfa.off")}</strong>
         </span>
-        {user.hasVerifiedFactor ? null : (
+        {user.hasVerifiedFactor ? (
+          <Link
+            href="/account/security"
+            className="inline-flex min-h-12 items-center font-medium underline underline-offset-4"
+          >
+            {t("mfa.manage")}
+          </Link>
+        ) : (
           <Link
             href={`/mfa?next=${encodeURIComponent(`/o/${orgId}/settings`)}`}
             className="inline-flex min-h-12 items-center font-medium underline underline-offset-4"

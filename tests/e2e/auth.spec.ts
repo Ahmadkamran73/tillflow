@@ -69,6 +69,62 @@ test("an owner who logs in again must pass the authenticator challenge", async (
   await expect(page).toHaveURL(/\/o\/[0-9a-f-]{36}\/dashboard$/);
 });
 
+test("an owner can add a backup authenticator, log in with it, and remove the first one", async ({
+  page,
+}) => {
+  // Sign-up, two log-ins, two authenticator changes and a rate-limit wait: longer than 30 s.
+  test.setTimeout(180_000);
+  const email = uniqueEmail("backup");
+  const { secret } = await signUpAndEnrol(page, email, "Backup Phone Shop");
+  const orgId = await openDashboard(page);
+
+  await page.goto(`/o/${orgId}/settings`);
+  await page.getByRole("link", { name: "Manage authenticator apps" }).click();
+  await expect(page).toHaveURL(/\/account\/security$/);
+  const list = page.getByRole("region", { name: "Your authenticator apps" });
+  await expect(list.getByText("Authenticator app", { exact: true })).toBeVisible();
+
+  // Add a backup phone: name it, scan (read the key), confirm with a code from it.
+  const add = page.getByRole("region", { name: "Add another authenticator" });
+  await add.getByLabel("Name for this authenticator").fill("Backup phone");
+  // A code from the phone already set up proves it is the owner, not just an open browser.
+  await add
+    .getByLabel("Code from your current authenticator app")
+    .fill(totp(secret, Date.now() + 30_000));
+  await add.getByRole("button", { name: "Add authenticator" }).click();
+  const backup = (await page.getByTestId("mfa-add-secret").textContent())!.replace(/\s/g, "");
+  await add.getByLabel("6-digit code").fill(totp(backup));
+  await add.getByRole("button", { name: "Add this authenticator" }).click();
+  await expect(page.getByText("Authenticator added.")).toBeVisible();
+  await expect(list.getByText("Backup phone", { exact: true })).toBeVisible();
+
+  // A code from the backup phone alone is enough to log in.
+  await page.goto(`/o/${orgId}/dashboard`);
+  await signOut(page);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/mfa/);
+  await page.getByLabel("6-digit code").fill(totp(backup, Date.now() + 30_000));
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page).toHaveURL(/\/o\/[0-9a-f-]{36}\/dashboard$/);
+
+  // Six code checks in one test would hit the 5-a-minute limit (a person needs three for this).
+  await page.waitForTimeout(61_000);
+
+  // Removing the original needs a current code; afterwards only the backup is left.
+  await page.goto("/account/security");
+  const first = list
+    .getByRole("listitem")
+    .filter({ has: page.getByText("Authenticator app", { exact: true }) });
+  await first.locator("summary").click();
+  await first.getByLabel("6-digit code").fill(totp(secret, Date.now() + 30_000));
+  await first.getByRole("button", { name: "Remove Authenticator app" }).click();
+  await expect(page.getByText("Authenticator removed.")).toBeVisible();
+  await expect(list.getByText("Authenticator app", { exact: true })).toHaveCount(0);
+  await expect(list.getByText("Backup phone", { exact: true })).toBeVisible();
+});
+
 test("password reset by email lets the owner log in with the new password", async ({ page }) => {
   const email = uniqueEmail("reset");
   const { secret } = await signUpAndEnrol(page, email, "Reset Books");

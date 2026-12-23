@@ -41,6 +41,26 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
   };
 });
 
+export type Authenticator = { id: string; name: string; addedAt: string };
+
+/**
+ * The signed-in user's verified authenticator apps, oldest first, from the auth server's user
+ * record (not the session cookie). Never includes secrets.
+ */
+export async function listAuthenticators(): Promise<Authenticator[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return [];
+  return (data.user.factors ?? [])
+    .filter((f) => f.status === "verified" && f.factor_type === "totp")
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map((f, i) => ({
+      id: f.id,
+      name: f.friendly_name?.trim() || (i === 0 ? "Authenticator app" : `Authenticator ${i + 1}`),
+      addedAt: f.created_at,
+    }));
+}
+
 export async function requireUser(): Promise<AuthUser> {
   const user = await getAuthUser();
   if (!user) redirect("/login");
