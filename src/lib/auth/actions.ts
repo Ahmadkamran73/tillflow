@@ -6,6 +6,8 @@ import { authRateLimitError, clientIp } from "@/lib/rate-limit";
 import { appUrl, isGoogleAuthEnabled } from "./config";
 import { safeNext } from "./redirect";
 import {
+  MAX_AUTHENTICATORS,
+  authenticatorName,
   emailOnlyInput,
   fieldErrorsOf,
   mfaEnrolVerifyInput,
@@ -216,8 +218,47 @@ export async function signOutAction(): Promise<void> {
 
 // ---------------------------------------------------------------- TOTP MFA
 
+const WRONG_CODE = "That code is not correct. Check your app and try again.";
+
+type AuthClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+type CodeCheck = { status: "ok" | "none" | "wrong" } | { status: "limited"; message: string };
+
+/**
+ * Checks a code against each of the user's verified authenticators and stops at the first that
+ * accepts it, so a code from a backup phone works as well as one from the main phone. Success
+ * upgrades the session to aal2. Callers rate-limit each submission ("mfa"); on top of that every
+ * authenticator checked counts against "mfa-check", so more backups do not mean more guesses.
+ */
+async function verifyWithAnyAuthenticator(
+  supabase: AuthClient,
+  userId: string,
+  code: string,
+  action: string,
+): Promise<CodeCheck> {
+  const { data } = await supabase.auth.mfa.listFactors();
+  const factors = (data?.totp ?? []).filter((f) => f.status === "verified");
+  if (factors.length === 0) return { status: "none" };
+  for (const factor of factors) {
+    const limited = await authRateLimitError("mfa-check", userId);
+    if (limited) return { status: "limited", message: limited };
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+    if (!error) return { status: "ok" };
+    if (error.code !== "mfa_verification_failed") logAuthError(action, error);
+  }
+  return { status: "wrong" };
+}
+
+/** The message for a failed check, or null when the code was accepted. */
+function codeCheckError(result: CodeCheck): string | null {
+  if (result.status === "ok") return null;
+  if (result.status === "limited") return result.message;
+  if (result.status === "none") return "No authenticator app is set up for this account.";
+  return WRONG_CODE;
+}
+
 export type MfaEnrolStart =
-  { error: string } | { factorId: string; qrCode: string; secret: string };
+  { error: string; field?: "name" | "code" } | { factorId: string; qrCode: string; secret: string };
 
 /** Starts TOTP enrolment: returns the QR code and the manual key. Nothing is trusted until verified. */
 export async function startMfaEnrolAction(): Promise<MfaEnrolStart> {
@@ -283,19 +324,150 @@ export async function verifyMfaChallengeAction(
   if (limited) return { error: limited };
 
   const supabase = await createSupabaseServerClient();
-  const { data: factors } = await supabase.auth.mfa.listFactors();
-  const factor = factors?.totp[0];
-  if (!factor) return { error: "No authenticator app is set up for this account." };
+  const failed = codeCheckError(
+    await verifyWithAnyAuthenticator(supabase, user.id, parsed.data.code, "mfaChallenge"),
+  );
+  if (failed) return { error: failed };
+  redirect(safeNext(str(formData, "next")));
+}
 
+// ------------------------------------------------- Managing authenticators (Account > Security)
+
+const SECURITY_PAGE = "/account/security";
+
+/**
+ * Starts adding an extra authenticator (a backup phone). Needs aal2 AND a fresh code from one the
+ * user already has: a signed-in browser left open, or a stolen session cookie, must not be enough
+ * to add the attacker's own phone (which could then pass every "fresh code" check).
+ */
+export async function startAddAuthenticatorAction(
+  rawName: string,
+  rawCode: string,
+): Promise<MfaEnrolStart> {
+  const user = await requireUser();
+  if (!user.hasVerifiedFactor) return { error: "Set up your first authenticator app first." };
+  if (user.aal !== "aal2") return { error: "Enter a code from your authenticator app first." };
+  const name = authenticatorName.safeParse(rawName);
+  if (!name.success) {
+    return { error: name.error.issues[0]?.message ?? "Check the name.", field: "name" };
+  }
+  const code = totpCodeInput.safeParse({ code: rawCode });
+  if (!code.success) {
+    return { error: code.error.issues[0]?.message ?? WRONG_CODE, field: "code" };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const all = factors?.all ?? [];
+  const verified = all.filter((f) => f.status === "verified");
+  if (verified.length >= MAX_AUTHENTICATORS) {
+    return { error: `You already have ${MAX_AUTHENTICATORS} authenticators. Remove one first.` };
+  }
+  const taken = verified.some(
+    (f) => (f.friendly_name ?? "").toLowerCase() === name.data.toLowerCase(),
+  );
+  if (taken) return { error: "You already have an authenticator with that name.", field: "name" };
+
+  const limited = await authRateLimitError("mfa", user.id);
+  if (limited) return { error: limited, field: "code" };
+  const failed = codeCheckError(
+    await verifyWithAnyAuthenticator(supabase, user.id, code.data.code, "mfaAddCheck"),
+  );
+  if (failed) return { error: failed, field: "code" };
+  for (const f of all) {
+    if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+  }
+
+  const { data, error } = await supabase.auth.mfa.enroll({
+    factorType: "totp",
+    issuer: "Tillflow POS",
+    friendlyName: name.data,
+  });
+  if (error || !data) {
+    if (error) logAuthError("mfaAddEnroll", error);
+    return { error: "We could not start set-up. Please try again." };
+  }
+  return { factorId: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret };
+}
+
+/** Confirms the extra authenticator with a code from it; it only counts once this succeeds. */
+export async function verifyAddAuthenticatorAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser();
+  if (user.aal !== "aal2") return { error: "Enter a code from your authenticator app first." };
+  const parsed = mfaEnrolVerifyInput.safeParse({
+    factorId: str(formData, "factorId"),
+    code: str(formData, "code"),
+  });
+  if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) };
+  const limited = await authRateLimitError("mfa", user.id);
+  if (limited) return { error: limited };
+
+  const supabase = await createSupabaseServerClient();
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const pending = (factors?.all ?? []).find(
+    (f) => f.id === parsed.data.factorId && f.status === "unverified",
+  );
+  if (!pending) return { error: "That set-up has expired. Start again." };
+  // Two parallel starts could each pass the cap; check again before this one counts.
+  const verifiedCount = (factors?.all ?? []).filter((f) => f.status === "verified").length;
+  if (verifiedCount >= MAX_AUTHENTICATORS) {
+    await supabase.auth.mfa.unenroll({ factorId: pending.id });
+    return { error: `You already have ${MAX_AUTHENTICATORS} authenticators. Remove one first.` };
+  }
   const { error } = await supabase.auth.mfa.challengeAndVerify({
-    factorId: factor.id,
+    factorId: pending.id,
     code: parsed.data.code,
   });
   if (error) {
-    if (error.code !== "mfa_verification_failed") logAuthError("mfaChallenge", error);
-    return { error: "That code is not correct. Check your app and try again." };
+    if (error.code !== "mfa_verification_failed") logAuthError("mfaAddVerify", error);
+    return { error: WRONG_CODE };
   }
-  redirect(safeNext(str(formData, "next")));
+  redirect(`${SECURITY_PAGE}?result=added`);
+}
+
+/**
+ * Removes one authenticator. Needs a fresh code from any of them first, so an unattended signed-in
+ * browser cannot turn two-step verification off. Removing the last one turns it off for this login
+ * (allowed: two-step is optional, see migration 0024).
+ */
+export async function removeAuthenticatorAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.hasVerifiedFactor) return { error: "There is no authenticator to remove." };
+  if (user.aal !== "aal2") return { error: "Enter a code from your authenticator app first." };
+  const parsed = mfaEnrolVerifyInput.safeParse({
+    factorId: str(formData, "factorId"),
+    code: str(formData, "code"),
+  });
+  if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) };
+  const limited = await authRateLimitError("mfa", user.id);
+  if (limited) return { error: limited };
+
+  const supabase = await createSupabaseServerClient();
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const target = (factors?.totp ?? []).find(
+    (f) => f.id === parsed.data.factorId && f.status === "verified",
+  );
+  if (!target) return { error: "That authenticator is already gone. Reload the page." };
+
+  // App-level rule: the auth server itself only asks for aal2 to remove a factor, so the real
+  // backstop for a hijacked session is the security email Supabase sends on removal.
+  const failed = codeCheckError(
+    await verifyWithAnyAuthenticator(supabase, user.id, parsed.data.code, "mfaRemoveCheck"),
+  );
+  if (failed) return { fieldErrors: { code: [failed] } };
+
+  const { error } = await supabase.auth.mfa.unenroll({ factorId: target.id });
+  if (error) {
+    logAuthError("mfaRemove", error);
+    return { error: "We could not remove it. Please try again." };
+  }
+  redirect(`${SECURITY_PAGE}?result=removed`);
 }
 
 /**
@@ -316,17 +488,10 @@ export async function reauthenticateAction(
     if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) };
     const limited = await authRateLimitError("mfa", user.id);
     if (limited) return { error: limited };
-    const { data: factors } = await supabase.auth.mfa.listFactors();
-    const factor = factors?.totp[0];
-    if (!factor) return { error: "No authenticator app is set up for this account." };
-    const { error } = await supabase.auth.mfa.challengeAndVerify({
-      factorId: factor.id,
-      code: parsed.data.code,
-    });
-    if (error) {
-      if (error.code !== "mfa_verification_failed") logAuthError("reauthMfa", error);
-      return { error: "That code is not correct. Check your app and try again." };
-    }
+    const failed = codeCheckError(
+      await verifyWithAnyAuthenticator(supabase, user.id, parsed.data.code, "reauthMfa"),
+    );
+    if (failed) return { error: failed };
     redirect(next);
   }
 

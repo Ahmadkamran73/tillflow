@@ -27,13 +27,22 @@ type Props = {
   hidden?: Record<string, string>;
   /** Required tick boxes (e.g. accepting the terms), shown above the submit button. */
   checkboxes?: { name: string; label: ReactNode }[];
+  /** Keeps field ids unique when several of these forms share one page. */
+  idPrefix?: string;
 };
 
 /**
  * One form for every auth screen. Server action does the validation; this only shows the result.
  * Text fields keep what was typed after an error, password fields are cleared.
  */
-export function AuthForm({ action, fields, submitLabel, hidden, checkboxes }: Props) {
+export function AuthForm({
+  action,
+  fields,
+  submitLabel,
+  hidden,
+  checkboxes,
+  idPrefix = "",
+}: Props) {
   // Inputs stay uncontrolled so text typed before hydration is never wiped. React 19 resets a form
   // after its action runs, so remember the submitted non-secret values and use them as defaults.
   const [saved, setSaved] = useState<{ attempt: number; values: Record<string, string> }>({
@@ -97,7 +106,7 @@ export function AuthForm({ action, fields, submitLabel, hidden, checkboxes }: Pr
 
       {fields.map((f) => {
         const errors = state.fieldErrors?.[f.name];
-        const id = `field-${f.name}`;
+        const id = `field-${idPrefix}${f.name}`;
         return (
           <Field key={f.name}>
             <FieldLabel htmlFor={id}>{f.label}</FieldLabel>
@@ -132,7 +141,7 @@ export function AuthForm({ action, fields, submitLabel, hidden, checkboxes }: Pr
       })}
 
       {(checkboxes ?? []).map((c) => {
-        const id = `field-${c.name}`;
+        const id = `field-${idPrefix}${c.name}`;
         const errors = state.fieldErrors?.[c.name];
         return (
           <div key={c.name} className="flex flex-col gap-1">

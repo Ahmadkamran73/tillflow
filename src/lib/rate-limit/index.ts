@@ -24,6 +24,9 @@ export const RATE_LIMITS = {
   "reset-account": { limit: 3, windowSec: 3600, auth: true }, // per email (or user)
   "reset-ip": { limit: 10, windowSec: 3600, auth: true }, // per IP
   mfa: { limit: 5, windowSec: 60, auth: true }, // per user
+  // Each authenticator a code is checked against counts once, so adding backup phones does not
+  // multiply the guesses an attacker with the password gets.
+  "mfa-check": { limit: 30, windowSec: 3600, auth: true }, // per user
   export: { limit: 5, windowSec: 3600, auth: false }, // per user
   "report-export": { limit: 30, windowSec: 3600, auth: false }, // per user
   import: { limit: 5, windowSec: 3600, auth: false }, // per org
