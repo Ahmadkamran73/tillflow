@@ -37,6 +37,20 @@ export const totpCodeInput = z.object({
     .regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app."),
 });
 export const mfaEnrolVerifyInput = totpCodeInput.extend({ factorId: z.uuid() });
+/** Most authenticator apps one login may have: a main phone plus backups. */
+export const MAX_AUTHENTICATORS = 5;
+
+/** A label the owner picks for an extra authenticator, e.g. "Backup phone". */
+export const authenticatorName = z
+  .string()
+  // Control and bidi-override characters could make the list misleading; drop them.
+  .transform((v) => v.replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "").trim())
+  .pipe(
+    z
+      .string()
+      .min(1, "Give this authenticator a name, for example Backup phone.")
+      .max(40, "Use 40 characters or fewer."),
+  );
 
 /** Auth callback query: either a PKCE `code` (OAuth) or an email `token_hash` + `type`. */
 export const callbackTypes = ["email", "signup", "magiclink", "recovery"] as const;

@@ -170,6 +170,38 @@ export const deviceEnIE = {
   "mfa.on": "On",
   "mfa.off": "Off",
   "mfa.setUp": "Set it up",
+  "mfa.manage": "Manage authenticator apps",
+  "security.title": "Two-step verification",
+  "security.intro":
+    "Each time you log in, Tillflow asks for a 6-digit code from an authenticator app. Add a backup phone so losing one phone does not lock you out.",
+  "security.off": "Two-step verification is off for your login.",
+  "security.setUp": "Set up an authenticator app",
+  "security.listHeading": "Your authenticator apps",
+  "security.added": "Added {date}",
+  "security.removeOpen": "Remove {name}",
+  "security.removeHint": "Enter a current code from any of your authenticator apps to confirm.",
+  "security.removeLast":
+    "This is your only authenticator. Removing it turns two-step verification off for your login.",
+  "security.codeLabel": "6-digit code",
+  "security.addHeading": "Add another authenticator",
+  "security.addIntro": "For example a second phone or a password manager, kept somewhere safe.",
+  "security.addName": "Name for this authenticator",
+  "security.addNameHint": "For example Backup phone. You will see this name here.",
+  "security.addCurrentCode": "Code from your current authenticator app",
+  "security.addCurrentCodeHint":
+    "This proves it is you. Use an app you already have, not the new one.",
+  "security.addStart": "Add authenticator",
+  "security.addSteps":
+    "Scan this code with the new authenticator app, or type the setup key below it. Then enter the 6-digit code the new app shows.",
+  "security.addQrAlt": "QR code to add Tillflow POS to the new authenticator app",
+  "security.addKey": "Setup key:",
+  "security.addConfirm": "Add this authenticator",
+  "security.addCancel": "Cancel",
+  "security.addLimit":
+    "You have the most authenticators allowed ({max}). Remove one to add another.",
+  "security.result.added": "Authenticator added. A code from it now works when you log in.",
+  "security.result.removed": "Authenticator removed.",
+  "security.back": "Back to the back office",
 
   // Back office: discount limit
   "discountLimit.title": "Discount approval limit",
