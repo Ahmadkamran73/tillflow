@@ -19,6 +19,10 @@ export function Terms() {
         internet connection and sends its sales when the connection returns.
       </p>
       <p>
+        Tillflow POS is for businesses, not consumers. We provide it as a hosted service; you do not
+        receive a copy of the software.
+      </p>
+      <p>
         Tillflow does not process card payments. Where a shop takes a card, it uses its own card
         terminal and records the tender in Tillflow. We never see or store card numbers.
       </p>
@@ -50,6 +54,7 @@ export function Terms() {
           cannot record new sales until the invoice is paid. We do not delete data for non-payment.
         </li>
         <li>Months in which the account was paused are not billed.</li>
+        <li>We will give you at least 30 days&apos; notice by email of a change to the price.</li>
       </ul>
 
       <h2>4. Your data</h2>
@@ -99,8 +104,11 @@ export function Terms() {
 
       <h2>8. Liability</h2>
       <p>
-        [Limitation and exclusion of liability: solicitor to draft. Nothing here limits liability
-        that cannot be limited by law.]
+        Nothing in these terms limits liability for death or personal injury caused by negligence,
+        for fraud, or for anything else that cannot be limited by law. Otherwise, neither of us is
+        liable for indirect or consequential loss, or for loss of profit, revenue, data that you
+        could have exported, or goodwill, and our total liability arising from Tillflow POS in any
+        12 months is limited to the fees you paid us in those 12 months.
       </p>
 
       <h2>9. Ending the agreement</h2>
@@ -112,14 +120,23 @@ export function Terms() {
           delete them.
         </li>
         <li>
-          We may suspend or end the service for serious breach of these terms, with notice where we
-          can give it.
+          Under the EU Data Act you may instead ask us by email to switch to another provider or to
+          your own systems. The notice period is at most two months. The service then stays
+          available for a 30-day transition period while you move, with our reasonable help,
+          followed by at least 30 days to retrieve your data. We do not charge for exporting data or
+          switching.
+        </li>
+        <li>
+          We may end the service on 30 days&apos; notice, or straight away for serious or repeated
+          breach of these terms, or for non-payment after the account has been made read-only.
         </li>
       </ul>
 
       <h2>10. Changes</h2>
       <p>
-        We will tell account owners by email before a material change to these terms takes effect.
+        We will tell account owners by email at least 30 days before a material change to these
+        terms takes effect. If you do not agree, you can close your account before the change takes
+        effect.
       </p>
 
       <h2>11. Law and contact</h2>

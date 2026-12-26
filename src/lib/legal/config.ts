@@ -4,16 +4,15 @@
  * false the pages carry a DRAFT banner and are marked noindex; a unit test refuses to let it be
  * true while a placeholder is left.
  */
-export const LEGAL_PUBLISHED = false;
+export const LEGAL_PUBLISHED = true;
 
-export const LEGAL_LAST_UPDATED = "2026-12-03";
+export const LEGAL_LAST_UPDATED = "2026-12-26";
 
 export const company = {
-  legalName: "[[COMPANY LEGAL NAME]]",
-  croNumber: "[[CRO NUMBER]]",
-  address: "[[REGISTERED ADDRESS]]",
-  vatNumber: "[[VAT NUMBER]]",
-  privacyEmail: "[[PRIVACY EMAIL]]",
+  legalName: "Tech Line Innovations Limited",
+  croNumber: "667856",
+  address: "Main Street, New Road, Ennistymon, Co. Clare, V95 TH74",
+  privacyEmail: "tillflowpos@gmail.com",
   supportEmail: "support@tillflow.ie",
 } as const;
 
@@ -43,13 +42,13 @@ export const subProcessors: readonly SubProcessor[] = [
     name: "UptimeRobot",
     purpose: "Checks every few minutes that the service is up",
     data: "None. It requests a public health address that returns no personal data",
-    location: "Outside our control: confirm before publishing",
+    location: "Not applicable: no personal data is sent to it",
   },
   {
     name: "Gmail SMTP (Google)",
     purpose: "Sending service emails (sign-in, invoices, receipts, reports)",
     data: "Recipient email address, email content (for example a receipt a shop sends to its customer)",
-    location: "Google data centres",
+    location: "United States and other Google locations (EU–US Data Privacy Framework)",
     note: "Temporary. To be replaced by a tillflow.ie mailbox before the pilot; this list will then be updated.",
   },
 ];
