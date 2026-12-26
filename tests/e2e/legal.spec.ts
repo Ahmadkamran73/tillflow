@@ -15,12 +15,20 @@ const PAGES = [
   ["/accessibility", "Accessibility statement"],
 ] as const;
 
-test("the six legal pages are public, marked as drafts and not indexed", async ({ page }) => {
+test("the six legal pages are public, published (no draft banner, indexable) and linked from the home page", async ({
+  page,
+}) => {
   for (const [path, heading] of PAGES) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-    await expect(page.getByRole("note")).toContainText("DRAFT – for solicitor review");
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.getByText("DRAFT – for solicitor review")).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+    await expect(page.getByText(/\[\[/)).toHaveCount(0); // no placeholder left on screen
+  }
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  for (const [path] of PAGES) {
+    await expect(footer.locator(`a[href="${path}"]`)).toBeVisible();
   }
   // No optional cookies exist, so no consent banner is shown.
   await expect(page.getByRole("region", { name: "Cookie choices" })).toHaveCount(0);
