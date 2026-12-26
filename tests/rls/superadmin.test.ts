@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
+import { makeReference } from "@/lib/billing/reference";
 import { inWorld, sql, type Actor, type Ctx, type Shop } from "./helpers";
 
 afterAll(() => sql.end());
@@ -34,6 +35,7 @@ function calls(ctx: Ctx, orgId: string): [string, () => Promise<unknown>][] {
     ["usage", async () => ctx.sql`select public.admin_org_usage(${orgId})`],
     ["extend", async () => ctx.sql`select public.admin_extend_trial(${orgId}, 7, 'asked nicely')`],
     ["pause", async () => ctx.sql`select public.admin_pause(${orgId}, 'unpaid by phone')`],
+    ["endTrial", async () => ctx.sql`select public.admin_end_trial(${orgId}, 'paid up front')`],
     ["dashboard", async () => ctx.sql`select public.admin_view_dashboard(${orgId})`],
     ["sales", async () => ctx.sql`select public.admin_view_sales(${orgId}, 10, null)`],
     ["products", async () => ctx.sql`select public.admin_view_products(${orgId}, 10, 0)`],
@@ -401,5 +403,178 @@ describe("what a superadmin changes", () => {
       expect(changed).toHaveLength(0);
       const [o] = await ctx.sql`select name from organisations where id = ${a.orgId}`;
       expect(o!.name).toBe("Shop A");
+    }));
+});
+
+async function issueInvoice(ctx: Ctx, shop: Shop) {
+  await ctx.sql`select ops.billing_issue_invoice(${ctx.sql.json({
+    id: randomUUID(),
+    org_id: shop.orgId,
+    period_start: "2026-11-01",
+    period_end: "2026-12-01",
+    amount_ex_vat_cents: 4900,
+    vat_rate_bp: 2300,
+    vat_cents: 1127,
+    total_cents: 6027,
+    due_on: "2026-11-15",
+    payment_reference: makeReference("1126"),
+    supplier_name: "Tillflow Ltd",
+    supplier_address: "1 Main Street, Dublin",
+    supplier_vat_number: "IE1234567FA",
+  })})`;
+}
+
+const savePrice = (ctx: Ctx) =>
+  ctx.sql`update platform_settings set price_cents = 4900 where id = 1`;
+
+describe("end trial now (0065)", () => {
+  it("is refused while no monthly price is saved, and the helper is not callable by any client role", () =>
+    inWorld(async (ctx) => {
+      const { a } = ctx.world;
+      await subscription(ctx, a);
+      const admin = await makeAdmin(ctx);
+      await ctx.denied(
+        () =>
+          ctx.as(
+            admin,
+            () => ctx.sql`select public.admin_end_trial(${a.orgId}, 'no price yet')`,
+            AAL2,
+          ),
+        BAD_VALUE,
+      );
+      expect(await audit(ctx, a.orgId, "superadmin.trial_ended")).toBe(0);
+      for (const role of ["anon", "authenticated", "service_role", "tillflow_ops"]) {
+        const [r] = await ctx.sql`select has_function_privilege(${role},
+                                    'app.superadmin_subscription(uuid)', 'execute') as ok`;
+        expect(r!.ok, role).toBe(false);
+      }
+    }));
+
+  it("ends a trial with no invoice now, audits old and new, and hides the row from the business", () =>
+    inWorld(async (ctx) => {
+      const { a } = ctx.world;
+      await subscription(ctx, a);
+      await ctx.sql`update organisations set trial_ends_at = '2099-01-01T00:00:00Z' where id = ${a.orgId}`;
+      await savePrice(ctx);
+      const admin = await makeAdmin(ctx);
+      await ctx.as(
+        admin,
+        () => ctx.sql`select public.admin_end_trial(${a.orgId}, 'paid for the year up front')`,
+        AAL2,
+      );
+      const [o] = await ctx.sql`select status, (trial_ends_at <= now()) as ended
+                                from organisations where id = ${a.orgId}`;
+      expect(o).toMatchObject({ status: "trial", ended: true });
+      const [log] = await ctx.sql`select before, after from audit_log
+                                  where org_id = ${a.orgId} and action = 'superadmin.trial_ended'`;
+      expect(log!.after).toMatchObject({ note: "paid for the year up front" });
+      expect(log!.before).toMatchObject({ trial_ends_at: "2099-01-01T00:00:00+00:00" });
+      // The owner reads the business's audit rows but never this one.
+      const owner = a.owner;
+      const seen = await ctx.as(
+        owner,
+        () =>
+          ctx.sql`select 1 from audit_log where org_id = ${a.orgId} and action = 'superadmin.trial_ended'`,
+        AAL2,
+      );
+      expect(seen).toHaveLength(0);
+      // The invoice run now sees a first period starting today.
+      const [c] = await ctx.sql`select ops.billing_candidates() as c`;
+      expect((c!.c as { org_id: string }[]).some((x) => x.org_id === a.orgId)).toBe(true);
+    }));
+
+  it("refuses an active, paused or invoiced business, a short note and an unknown business", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      await subscription(ctx, a);
+      await subscription(ctx, b, "active");
+      await ctx.sql`update organisations set status = 'active' where id = ${b.orgId}`;
+      await savePrice(ctx);
+      const admin = await makeAdmin(ctx);
+      for (const call of [
+        () => ctx.sql`select public.admin_end_trial(${b.orgId}, 'already active here')`,
+        () => ctx.sql`select public.admin_end_trial(${a.orgId}, 'no')`,
+        () => ctx.sql`select public.admin_end_trial(${randomUUID()}, 'no such business')`,
+      ]) {
+        await ctx.denied(() => ctx.as(admin, call, AAL2), BAD_VALUE);
+      }
+      await issueInvoice(ctx, a);
+      await ctx.denied(
+        () =>
+          ctx.as(
+            admin,
+            () => ctx.sql`select public.admin_end_trial(${a.orgId}, 'second invoice')`,
+            AAL2,
+          ),
+        BAD_VALUE,
+      );
+      await ctx.sql`update billing_invoices set status = 'void' where org_id = ${a.orgId}`;
+      await ctx.as(
+        admin,
+        () => ctx.sql`select public.admin_pause(${a.orgId}, 'unpaid by phone')`,
+        AAL2,
+      );
+      await ctx.denied(
+        () =>
+          ctx.as(
+            admin,
+            () => ctx.sql`select public.admin_end_trial(${a.orgId}, 'while paused')`,
+            AAL2,
+          ),
+        BAD_VALUE,
+      );
+      expect(await audit(ctx, a.orgId, "superadmin.trial_ended")).toBe(0);
+      expect(await audit(ctx, b.orgId, "superadmin.trial_ended")).toBe(0);
+    }));
+});
+
+describe("trial and pause actions before billing has started (0065)", () => {
+  it("extend and pause create the trial subscription the billing job would, with its trial end", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      const admin = await makeAdmin(ctx);
+      // No subscription rows yet (no price saved on the platform).
+      await ctx.as(
+        admin,
+        () => ctx.sql`select public.admin_extend_trial(${a.orgId}, 7, 'pilot shop, more time')`,
+        AAL2,
+      );
+      const [s] = await ctx.sql`select status from subscriptions where org_id = ${a.orgId}`;
+      expect(s!.status).toBe("trial");
+      // The audit row's "before" is the real earlier value (no end date yet), not the stamped one.
+      const [log] = await ctx.sql`select before from audit_log
+                                  where org_id = ${a.orgId} and action = 'superadmin.trial_extended'`;
+      expect(log!.before).toEqual({ trial_ends_at: null });
+      // created_at + 14 days (default trial), then + 7.
+      const [o] = await ctx.sql`select (trial_ends_at > now() + interval '20 days') as ok
+                                from organisations where id = ${a.orgId}`;
+      expect(o!.ok).toBe(true);
+      await ctx.as(
+        admin,
+        () => ctx.sql`select public.admin_pause(${b.orgId}, 'unpaid by phone')`,
+        AAL2,
+      );
+      const [p] =
+        await ctx.sql`select s.status, o.status as org_status, (o.trial_ends_at is not null) as stamped
+                                from subscriptions s join organisations o on o.id = s.org_id
+                               where s.org_id = ${b.orgId}`;
+      expect(p).toMatchObject({ status: "paused", org_status: "read_only", stamped: true });
+    }));
+
+  it("a closed business gets no subscription and is refused", () =>
+    inWorld(async (ctx) => {
+      const { a } = ctx.world;
+      await ctx.sql`update organisations set status = 'closed' where id = ${a.orgId}`;
+      await savePrice(ctx);
+      const admin = await makeAdmin(ctx);
+      for (const call of [
+        () => ctx.sql`select public.admin_extend_trial(${a.orgId}, 7, 'closed business')`,
+        () => ctx.sql`select public.admin_end_trial(${a.orgId}, 'closed business')`,
+        () => ctx.sql`select public.admin_pause(${a.orgId}, 'closed business')`,
+      ]) {
+        await ctx.denied(() => ctx.as(admin, call, AAL2), BAD_VALUE);
+      }
+      const rows = await ctx.sql`select 1 from subscriptions where org_id = ${a.orgId}`;
+      expect(rows).toHaveLength(0);
     }));
 });

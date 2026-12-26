@@ -9,6 +9,7 @@ import { requireSuperadmin } from "@/lib/auth";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { t, type MessageKey } from "@/lib/i18n";
 import {
+  endTrialAction,
   extendTrialAction,
   pauseOrganisationAction,
   unpauseFromOrgAction,
@@ -24,6 +25,8 @@ const RESULTS: Record<string, { key: MessageKey; ok: boolean }> = {
   extended: { key: "superadmin.org.done.extended", ok: true },
   paused: { key: "superadmin.org.done.paused", ok: true },
   unpaused: { key: "superadmin.org.done.unpaused", ok: true },
+  trialEnded: { key: "superadmin.org.done.trialEnded", ok: true },
+  notReady: { key: "superadmin.org.notReady", ok: false },
   error: { key: "superadmin.org.error", ok: false },
 };
 
@@ -145,6 +148,46 @@ export default async function SuperadminOrgPage({
               </p>
               <Button type="submit" className="h-12 px-5">
                 {t("superadmin.org.extendConfirm")}
+              </Button>
+            </form>
+          </details>
+        ) : null}
+
+        {canExtend ? (
+          <details>
+            <summary className="inline-flex min-h-12 cursor-pointer items-center font-medium underline">
+              {t("superadmin.org.endTrial")}
+            </summary>
+            <form action={endTrialAction} className="mt-2 flex max-w-md flex-col gap-2">
+              <input type="hidden" name="orgId" value={u.org_id} />
+              <p id="end-trial-warn" className="text-sm">
+                {t("superadmin.org.endTrialWarn")}
+              </p>
+              <Label htmlFor="end-trial-note">{t("superadmin.org.note")}</Label>
+              <Input
+                id="end-trial-note"
+                name="note"
+                required
+                minLength={5}
+                maxLength={300}
+                aria-describedby="end-trial-note-hint"
+                className="h-12"
+              />
+              <p id="end-trial-note-hint" className="text-muted-foreground text-xs">
+                {t("superadmin.org.noteHint")}
+              </p>
+              <label className="flex min-h-12 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  name="confirm"
+                  required
+                  aria-describedby="end-trial-warn"
+                  className="size-5"
+                />
+                {t("superadmin.org.endTrialConfirmBox")}
+              </label>
+              <Button type="submit" className="h-12 px-5">
+                {t("superadmin.org.endTrialConfirm")}
               </Button>
             </form>
           </details>

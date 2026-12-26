@@ -98,6 +98,15 @@ export const superadminEnIE = {
   "superadmin.org.viewAs": "View as owner (read-only)",
   "superadmin.org.viewAsHint":
     "Opens read-only screens of this business. Each page you open is audit-logged.",
+  "superadmin.org.endTrial": "End trial now",
+  "superadmin.org.endTrialWarn":
+    "The first invoice is issued today and emailed to the owner, for a month starting today. The business stays usable; it becomes active when you mark that invoice paid. This cannot be undone (an issued invoice can only be voided).",
+  "superadmin.org.endTrialConfirmBox": "I understand the owner is invoiced today",
+  "superadmin.org.endTrialConfirm": "End the trial and invoice",
+  "superadmin.org.done.trialEnded":
+    "Trial ended. The first invoice is being issued and emailed to the owner; it shows in Billing within a minute.",
+  "superadmin.org.notReady":
+    "Billing cannot invoice yet. Save a monthly price in Settings first (and check the billing settings on the server).",
   "superadmin.org.done.extended": "Trial extended.",
   "superadmin.org.done.paused": "Business paused.",
   "superadmin.org.done.unpaused": "Business unpaused.",
