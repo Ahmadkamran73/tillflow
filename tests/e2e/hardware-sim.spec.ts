@@ -35,7 +35,7 @@ const freePort = () =>
 test.beforeAll(async () => {
   printer = net.createServer((sock) => {
     const chunks: Buffer[] = [];
-    sock.on("data", (c) => chunks.push(c));
+    sock.on("data", (c: Buffer) => chunks.push(c));
     sock.on("end", () => jobs.push(Buffer.concat(chunks)));
   });
   await new Promise<void>((r) => printer.listen(0, "127.0.0.1", r));
