@@ -189,3 +189,51 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
   expect(log.every((r) => r.actor_user_id === user!.id)).toBe(true);
   expect(actions.filter((a) => a === "superadmin.viewed").length).toBeGreaterThanOrEqual(6);
 });
+
+test("End trial now issues the first invoice today and the business stays on trial until it is paid", async ({
+  page,
+}) => {
+  const email = uniqueEmail("sa-endtrial");
+  const bizName = `E2E Yak ${Date.now()}`;
+  await signUpAndEnrol(page, email, bizName);
+  const orgId = await openDashboard(page);
+  // No subscription row on purpose: the button must work before the billing job has started.
+  // A saved price is required (the database refuses otherwise); put the shared row back afterwards.
+  await sql`update platform_settings set price_cents = 4900 where id = 1`;
+  const [user] = await sql`select id from auth.users where email = ${email}`;
+  await sql`insert into platform_admins (user_id) values (${user!.id})`;
+  await page.setExtraHTTPHeaders({ "x-real-ip": ALLOWED });
+
+  await page.goto(`/superadmin/orgs/${orgId}`);
+  await page.getByText("End trial now", { exact: true }).click();
+  const endTrial = page.locator("details").filter({ hasText: "End trial now" });
+  await endTrial.getByLabel("Reason (kept in the audit log)").fill("paid for a year up front");
+  // The confirm box is required: the browser refuses to submit without it.
+  await page.getByRole("button", { name: "End the trial and invoice" }).click();
+  await expect(page.getByText("Trial ended.")).toHaveCount(0);
+  await page.getByLabel("I understand the owner is invoiced today").check();
+  await page.getByRole("button", { name: "End the trial and invoice" }).click();
+  await expect(page.getByText("Trial ended.")).toBeVisible();
+
+  const [o] =
+    await sql`select status, (trial_ends_at <= now()) as ended from organisations where id = ${orgId}`;
+  expect(o).toMatchObject({ status: "trial", ended: true });
+  // The invoice run was queued straight away: the first invoice appears without waiting an hour.
+  await expect
+    .poll(
+      async () =>
+        (
+          await sql`select period_start::text as start, status from billing_invoices where org_id = ${orgId}`
+        )[0] ?? null,
+      { timeout: 60_000, intervals: [1_000] },
+    )
+    .toMatchObject({ status: "issued" });
+  const [inv] = await sql`select period_start::text as start,
+                                 (now() at time zone 'Europe/Dublin')::date::text as today
+                            from billing_invoices where org_id = ${orgId}`;
+  expect(inv!.start).toBe(inv!.today);
+  const audit = await sql`select count(*)::int as n from audit_log
+                           where org_id = ${orgId} and action = 'superadmin.trial_ended'`;
+  expect(audit[0]!.n).toBe(1);
+  await sql`update platform_settings set price_cents = null where id = 1`;
+});
