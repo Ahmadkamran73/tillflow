@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient, requireSuperadmin } from "@/lib/auth";
+import { loadBillingConfig, resolveBillingSettings } from "@/lib/billing/config";
 import { reportError } from "@/lib/errors";
+import { enqueue } from "@/lib/jobs";
 import { parseCents } from "@/lib/money";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -54,6 +56,37 @@ export async function extendTrialAction(formData: FormData): Promise<void> {
   });
   if (error) return fail(id, "admin_extend_trial", error.code);
   return back(id, "extended");
+}
+
+/**
+ * Ends a trial now so the first invoice is issued today (migration 0065). Refused up front when
+ * billing cannot invoice yet (no price saved, or the BILLING_* settings are incomplete): ending the
+ * trial would then do nothing visible. The invoice run is queued straight away; if queueing fails
+ * the hourly run issues it instead, so that is reported but not shown as a failure.
+ */
+export async function endTrialAction(formData: FormData): Promise<void> {
+  const id = await guard(formData.get("orgId"));
+  const parsed = z.object({ note }).safeParse({ note: formData.get("note") });
+  if (!parsed.success || formData.get("confirm") !== "on") return back(id, "error");
+  const supabase = await createSupabaseServerClient();
+  const config = loadBillingConfig();
+  if (!config.ok) return back(id, "notReady");
+  const saved = await supabase.rpc("admin_billing_settings");
+  if (saved.error) return fail(id, "admin_billing_settings", saved.error.code);
+  const row = z
+    .object({ price_cents: z.number().int().nullable(), trial_days: z.number().int() })
+    .safeParse(saved.data);
+  if (!row.success) return back(id, "error");
+  if (!resolveBillingSettings(config.config, row.data).ok) return back(id, "notReady");
+  const { error } = await supabase.rpc("admin_end_trial", { p_org: id, p_note: parsed.data.note });
+  if (error) return fail(id, "admin_end_trial", error.code);
+  await enqueue("billing-invoices", {}).catch(() =>
+    reportError(new Error("invoice run not queued after ending a trial"), {
+      source: "server",
+      route: "superadmin",
+    }),
+  );
+  return back(id, "trialEnded");
 }
 
 export async function pauseOrganisationAction(formData: FormData): Promise<void> {
