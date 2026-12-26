@@ -38,6 +38,7 @@ export { invoiceFileName, invoiceNumber };
 const rateText = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)}%`;
 
 const TEXT = {
+  product: "Tillflow POS",
   invoice: "Invoice",
   number: "Invoice number",
   issued: "Date",
@@ -64,7 +65,28 @@ const TEXT = {
 const s = StyleSheet.create({
   page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
   top: { flexDirection: "row", justifyContent: "space-between" },
-  brand: { fontSize: 18, fontFamily: "Helvetica-Bold" },
+  logoRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
+  mark: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    backgroundColor: "#121211",
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  markT: { color: "#eceae4", fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 1 },
+  markDot: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: "#E5561C",
+  },
+  product: { fontSize: 18, fontFamily: "Helvetica-Bold", marginLeft: 8 },
+  brand: { fontSize: 11, fontFamily: "Helvetica-Bold" },
   small: { fontSize: 9, color: "#444444", marginTop: 2 },
   title: { fontSize: 22, fontFamily: "Helvetica-Bold", textAlign: "right" },
   meta: { marginTop: 22, flexDirection: "row", justifyContent: "space-between" },
@@ -104,6 +126,13 @@ function InvoicePdf({ inv, config }: { inv: InvoiceView; config: BillingConfig }
       <Page size="A4" style={s.page}>
         <View style={s.top}>
           <View>
+            <View style={s.logoRow}>
+              <View style={s.mark}>
+                <Text style={s.markT}>T</Text>
+                <View style={s.markDot} />
+              </View>
+              <Text style={s.product}>{TEXT.product}</Text>
+            </View>
             <Text style={s.brand}>{inv.supplierName}</Text>
             <Text style={s.small}>{inv.supplierAddress}</Text>
             <Text style={s.small}>
