@@ -64,6 +64,8 @@ describe("other inputs", () => {
 
   it("TOTP codes are exactly six digits", () => {
     expect(totpCodeInput.safeParse({ code: " 123456 " }).success).toBe(true);
+    // Apps show the code in two halves; the space must not make it wrong.
+    expect(totpCodeInput.parse({ code: "123 456" })).toEqual({ code: "123456" });
     for (const code of ["12345", "1234567", "12345a", ""]) {
       expect(totpCodeInput.safeParse({ code }).success).toBe(false);
     }

@@ -142,8 +142,11 @@ export async function listStock(
       (matches(r.status) || (filter === "negative" && r.onHand < 0)) &&
       (!search ||
         r.name.toLowerCase().includes(search) ||
-        r.sku?.toLowerCase() === search ||
-        r.barcode?.toLowerCase() === search),
+        // A code matches exactly, or while it is still being typed (3 characters or more).
+        [r.sku, r.barcode].some((code) => {
+          const c = code?.toLowerCase();
+          return c === search || (search.length >= 3 && c?.startsWith(search));
+        })),
   );
 
   return {

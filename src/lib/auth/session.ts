@@ -1,15 +1,16 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { cache } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
-import { superadminIpAllowed } from "@/lib/superadmin/ip";
+import { superadminEmailAllowed } from "@/lib/superadmin/emails";
 import { createSupabaseServerClient } from "./server";
 import { businessName, roles, type Role } from "./schemas";
 
 export type AuthUser = {
   id: string;
+  /** The login's confirmed address, or null while it is unconfirmed. Personal data: never log it. */
+  confirmedEmail: string | null;
   /** aal2 once this sign-in has passed TOTP. */
   aal: "aal1" | "aal2";
   /** True when the user has a verified TOTP factor (so aal2 is required; without one MFA is optional). */
@@ -31,6 +32,7 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
   const name = businessName.safeParse(data.user.user_metadata?.business_name);
   return {
     id: data.user.id,
+    confirmedEmail: data.user.email_confirmed_at ? (data.user.email ?? null) : null,
     // From the access token getUser() just had the auth server check. If the call fails this is
     // aal1, so anyone with a factor is sent to MFA (fails closed).
     aal: aal?.currentLevel === "aal2" ? "aal2" : "aal1",
@@ -128,20 +130,18 @@ export async function requireRole(allowed: Role | readonly Role[], orgId: string
 
 /**
  * The guard for the Tillflow superadmin console (/superadmin). Three locks, in this order: the
- * caller's IP is on SUPERADMIN_IP_ALLOWLIST (also checked in the proxy; fail closed), the user is in
- * platform_admins, and the session is two-step (aal2). Anything else gets the same 404 as an unknown
- * page, so a normal account learns nothing. A real admin whose session is still one-step is sent to
- * MFA, but only after the IP and admin checks pass. The database checks again in every admin_*
+ * login's confirmed email is on SUPERADMIN_EMAILS (fail closed: unset means nobody), the session is
+ * two-step (aal2), and the user is in platform_admins. A signed-in account that fails gets the same
+ * 404 as an unknown page. A listed login whose session is still one-step is sent to MFA. The database checks again in every admin_*
  * function, so this is not the only lock.
  */
 export async function requireSuperadmin(next: string) {
-  if (!superadminIpAllowed(await headers())) notFound();
   const user = await requireUser();
+  if (!superadminEmailAllowed(user.confirmedEmail)) notFound();
   const supabase = await createSupabaseServerClient();
   if (user.aal !== "aal2") {
-    // am_i_platform_admin() is false at aal1, so admin status cannot be told apart yet and is never
-    // revealed: anyone with a factor is sent to the MFA step (as on every other page), anyone
-    // without one gets the 404. A superadmin must have enrolled two-step before reaching this.
+    // am_i_platform_admin() is false at aal1, so it cannot be asked yet. A superadmin must have
+    // enrolled two-step before reaching this: without a factor it is the 404.
     if (user.hasVerifiedFactor) toMfa(next);
     notFound();
   }

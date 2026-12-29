@@ -1,5 +1,6 @@
 "use client";
 
+import { TOTP_INPUT_LENGTH } from "@/lib/auth/schemas";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { startMfaEnrolAction, verifyMfaEnrolAction, type MfaEnrolStart } from "@/lib/auth/actions";
@@ -71,7 +72,7 @@ export function MfaEnrol({ next }: { next: string }) {
             label: "6-digit code",
             autoComplete: "one-time-code",
             inputMode: "numeric",
-            maxLength: 6,
+            maxLength: TOTP_INPUT_LENGTH,
           },
         ]}
       />

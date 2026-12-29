@@ -6,12 +6,13 @@ import {
   refundTotals,
   settleRefund,
   splitVat,
+  spreadRefund,
   suggestRefundLegs,
   type RefundAvailable,
   type RefundLeg,
 } from "@/lib/money";
 
-const avail = (cash = 0, card = 0): RefundAvailable => ({ cash, card });
+const avail = (cash = 0, card = 0, cheque = 0): RefundAvailable => ({ cash, card, cheque });
 const leg = (method: RefundLeg["method"], amount: number, tip?: number): RefundLeg => ({
   method,
   amount,
@@ -203,7 +204,9 @@ describe("settleRefund", () => {
   it("lets cash drift 2c per refund so the last refund of a rounded cash sale is never stuck", () => {
     // 3 x 10.04 paid in cash: 30.12 rounds to 30.10. Each 10.04 refund rounds up to 10.05.
     const paid = 3010;
-    const second = settleRefund(1004, [leg("cash", 1005)], avail(paid - 1005), { cashSlack: 2 * 2 });
+    const second = settleRefund(1004, [leg("cash", 1005)], avail(paid - 1005), {
+      cashSlack: 2 * 2,
+    });
     expect(second.ok).toBe(true);
     // the third has 1000 left in the till's books but needs 1005: three refunds, 6c of slack
     const third = settleRefund(1004, [leg("cash", 1005)], avail(paid - 2010), { cashSlack: 2 * 3 });
@@ -265,6 +268,45 @@ describe("settleRefund", () => {
     });
     expect(() => settleRefund(1000, [], avail(1000), { credit: 1001 })).toThrow(RangeError);
     expect(() => settleRefund(-1, [], avail(0))).toThrow(RangeError);
+  });
+});
+
+describe("cheques", () => {
+  it("go back exactly, up to what cheques took, and never as cash or card", () => {
+    expect(settleRefund(1633, [leg("cheque", 1633)], avail(0, 0, 1633))).toMatchObject({
+      ok: true,
+      rounding: 0,
+      cashDue: 0,
+    });
+    expect(settleRefund(1000, [leg("cheque", 1000)], avail(0, 5000, 900)).error).toBe(
+      "over_method",
+    );
+    expect(settleRefund(1000, [leg("cash", 1000)], avail(0, 0, 1000)).error).toBe("over_method");
+    expect(settleRefund(1000, [leg("cheque", 1000, 5)], avail(0, 0, 1000)).error).toBe(
+      "tip_not_card",
+    );
+  });
+
+  it("are offered after card and before cash", () => {
+    const from = avail(1000, 500, 700);
+    const legs = suggestRefundLegs(2000, from);
+    expect(legs).toEqual([
+      { method: "card", amount: 500 },
+      { method: "cheque", amount: 700 },
+      { method: "cash", amount: 800 },
+    ]);
+    expect(settleRefund(2000, legs, from).ok).toBe(true);
+  });
+});
+
+describe("spreadRefund", () => {
+  it("fills payments in the order they were taken, after what already went back", () => {
+    expect(spreadRefund(1500, [1000, 500])).toEqual([1000, 500]);
+    expect(spreadRefund(700, [1000, 500])).toEqual([700, 0]);
+    expect(spreadRefund(600, [1000, 500], 700)).toEqual([300, 300]);
+    expect(spreadRefund(9999, [1000, 500])).toEqual([1000, 500]);
+    expect(spreadRefund(0, [])).toEqual([]);
+    expect(() => spreadRefund(1.5, [100])).toThrow();
   });
 });
 

@@ -22,7 +22,7 @@ const messages: Record<string, { key: MessageKey; ok: boolean }> = {
 
 type Row = {
   id: string;
-  method: "cash" | "card";
+  method: "cash" | "card" | "cheque";
   label: string;
   archived_at: string | null;
 };
@@ -132,6 +132,7 @@ export default async function TenderTypesPage({
             defaultValue="card"
           >
             <option value="card">{t("tenders.method.card")}</option>
+            <option value="cheque">{t("tenders.method.cheque")}</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">

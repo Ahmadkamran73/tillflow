@@ -30,6 +30,7 @@ describe("platform billing settings (migration 0064)", () => {
     inWorld(async (ctx) => {
       const { a, b } = ctx.world;
       const admin = await makeAdmin(ctx);
+      const before = await logCount(ctx); // earlier browser tests may have saved a price
       const calls: [string, () => Promise<unknown>][] = [
         ["read", async () => ctx.sql`select public.admin_billing_settings()`],
         [
@@ -56,7 +57,7 @@ describe("platform billing settings (migration 0064)", () => {
       }
       const [s] = await ctx.sql`select price_cents, trial_days from platform_settings`;
       expect(s).toEqual({ price_cents: null, trial_days: 14 });
-      expect(await logCount(ctx)).toBe(0);
+      expect(await logCount(ctx)).toBe(before);
     }));
 
   it("no client can read or write the tables, or call the job's reader", () =>
@@ -83,6 +84,7 @@ describe("platform billing settings (migration 0064)", () => {
   it("an admin saves a price and trial; the job reads them; the change is logged", () =>
     inWorld(async (ctx) => {
       const admin = await makeAdmin(ctx);
+      const before = await logCount(ctx);
       await ctx.as(
         admin,
         () => ctx.sql`select public.admin_set_billing_settings(4900, 14, 'launch price')`,
@@ -94,6 +96,7 @@ describe("platform billing settings (migration 0064)", () => {
           ctx.sql`select public.admin_set_billing_settings(5900, 30, 'longer trial, new price')`,
         AAL2,
       );
+      expect(await logCount(ctx)).toBe(before + 2);
       const [s] = await ctx.sql`select ops.billing_settings() as s`;
       expect(s!.s).toEqual({ price_cents: 5900, trial_days: 30 });
       const [r] = await ctx.as(
@@ -104,7 +107,6 @@ describe("platform billing settings (migration 0064)", () => {
       const read = r!.r as {
         history: { old_price_cents: number | null; new_price_cents: number }[];
       };
-      expect(read.history).toHaveLength(2);
       expect(read.history[0]).toMatchObject({ old_price_cents: 4900, new_price_cents: 5900 });
       expect(read.history[1]).toMatchObject({ old_price_cents: null, new_price_cents: 4900 });
     }));
@@ -112,6 +114,7 @@ describe("platform billing settings (migration 0064)", () => {
   it("refuses bad values and a change that changes nothing", () =>
     inWorld(async (ctx) => {
       const admin = await makeAdmin(ctx);
+      const before = await logCount(ctx);
       const bad = [
         "(0, 14, 'free is not allowed')",
         "(99, 14, 'under one euro')",
@@ -146,7 +149,7 @@ describe("platform billing settings (migration 0064)", () => {
           ),
         BAD_VALUE,
       );
-      expect(await logCount(ctx)).toBe(1);
+      expect(await logCount(ctx)).toBe(before + 1);
     }));
 
   it("the history is append-only and the settings row cannot be deleted", () =>

@@ -39,6 +39,12 @@ as credit towards a new sale). Money is integer cents; every amount goes through
 - **Card refunds** are done on the shop's own terminal first; Tillflow records a card refund
   against the card type with an optional reference (never a card number: 13+ digits are refused on
   the till, in Zod, and in a database check, as for sales).
+- **Cheque.** What a cheque paid goes back by cheque only, up to what it took on that sale. The
+  pre-filled order is card, cheque, cash.
+- **Quantity.** The units to return can be typed, stepped with the plus and minus buttons, or taken all
+  at once ("All N"). Anything but a whole number up to what is left is marked wrong and blocks the refund.
+- **Two cards.** Each card (or cheque) payment on the sale has its own part on the pay-back screen, filled in
+  the order they were taken (`spreadRefund`), so each payment type in the reports gets its own back.
 - **Tips** are not refunded, except on a **void**, which returns the card tip too (cafés and
   restaurants), and never more than the sale took.
 - **Manager approval.** A refund needs a manager when it is a void, or when its value

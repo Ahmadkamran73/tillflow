@@ -11,7 +11,7 @@ import { parseCents } from "@/lib/money";
 import { rateLimit } from "@/lib/rate-limit";
 
 /**
- * Superadmin actions on one business. Each one proves the caller is the superadmin (IP allowlist,
+ * Superadmin actions on one business. Each one proves the caller is the superadmin (email allowlist,
  * platform_admins row, two-step session), is rate limited, validates with Zod, then calls a database
  * function that checks the same things again and writes the audit row. The reason note is required.
  */

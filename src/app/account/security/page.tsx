@@ -6,7 +6,7 @@ import { FocusMessage } from "@/components/back-office/focus-message";
 import { buttonVariants } from "@/components/ui/button";
 import { listAuthenticators, requireUser } from "@/lib/auth";
 import { removeAuthenticatorAction } from "@/lib/auth/actions";
-import { MAX_AUTHENTICATORS } from "@/lib/auth/schemas";
+import { MAX_AUTHENTICATORS, TOTP_INPUT_LENGTH } from "@/lib/auth/schemas";
 import { t } from "@/lib/i18n";
 import { AddAuthenticator } from "./add-authenticator";
 
@@ -95,7 +95,7 @@ export default async function SecurityPage({
                             label: t("security.codeLabel"),
                             autoComplete: "one-time-code",
                             inputMode: "numeric",
-                            maxLength: 6,
+                            maxLength: TOTP_INPUT_LENGTH,
                           },
                         ]}
                       />

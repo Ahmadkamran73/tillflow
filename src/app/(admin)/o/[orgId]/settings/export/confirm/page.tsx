@@ -1,3 +1,4 @@
+import { TOTP_INPUT_LENGTH } from "@/lib/auth/schemas";
 import type { Metadata } from "next";
 import { AuthForm } from "@/app/(auth)/_components/auth-form";
 import { requireRole } from "@/lib/auth";
@@ -43,7 +44,7 @@ export default async function ConfirmPage({
                   label: t("accountExport.confirm.codeLabel"),
                   autoComplete: "one-time-code",
                   inputMode: "numeric",
-                  maxLength: 6,
+                  maxLength: TOTP_INPUT_LENGTH,
                 },
               ]
             : [

@@ -74,11 +74,14 @@ export type ShiftSummary = {
   vatCents: number;
   cashSalesCents: number;
   cardSalesCents: number;
+  /** Absent on a shift closed before cheques were taken. */
+  chequeSalesCents?: number;
   tipsCents: number;
   refundCount: number;
   refundCents: number;
   cashRefundsCents: number;
   cardRefundsCents: number;
+  chequeRefundsCents?: number;
   floatCents: number;
   cashInCents: number;
   cashOutCents: number;
@@ -89,7 +92,7 @@ export type ShiftSummary = {
 
 /**
  * The shift's figures from what is stored on the device. A sale's cash is what it was due less the
- * card and exchange credit that paid for it (cash settles the rest, change already taken out).
+ * card, cheque and exchange credit that paid for it (cash settles the rest, change already taken out).
  */
 export async function summariseShift(db: RegisterDb, shift: CurrentShift): Promise<ShiftSummary> {
   const [sales, refunds, events] = await Promise.all([
@@ -101,6 +104,7 @@ export async function summariseShift(db: RegisterDb, shift: CurrentShift): Promi
   const okRefunds = refunds.filter((r) => r.syncState !== "rejected");
   let cashSales = 0;
   let cardSales = 0;
+  let chequeSales = 0;
   let tips = 0;
   for (const s of okSales) {
     const noncash = s.tenders
@@ -111,14 +115,16 @@ export async function summariseShift(db: RegisterDb, shift: CurrentShift): Promi
       if (t.method === "card") {
         cardSales += t.amountCents;
         tips += t.tipCents ?? 0;
-      }
+      } else if (t.method === "cheque") chequeSales += t.amountCents;
     }
   }
   let cashRefunds = 0;
   let cardRefunds = 0;
+  let chequeRefunds = 0;
   for (const r of okRefunds) {
     for (const l of r.legs) {
       if (l.method === "cash") cashRefunds += l.amountCents;
+      else if (l.method === "cheque") chequeRefunds += l.amountCents;
       else cardRefunds += l.amountCents;
     }
   }
@@ -133,11 +139,13 @@ export async function summariseShift(db: RegisterDb, shift: CurrentShift): Promi
     vatCents: okSales.reduce((n, s) => n + (s.expectedVatCents ?? 0), 0),
     cashSalesCents: cashSales,
     cardSalesCents: cardSales,
+    chequeSalesCents: chequeSales,
     tipsCents: tips,
     refundCount: okRefunds.length,
     refundCents: okRefunds.reduce((n, r) => n + r.expectedAmountCents, 0),
     cashRefundsCents: cashRefunds,
     cardRefundsCents: cardRefunds,
+    chequeRefundsCents: chequeRefunds,
     floatCents: shift.floatCents,
     cashInCents: cashIn,
     cashOutCents: cashOut,

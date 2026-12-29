@@ -11,6 +11,7 @@ import {
   signUpAndEnrol,
   TILL_NAME,
   TILL_PIN,
+  superadminEmail,
   uniqueEmail,
   unlockTill,
 } from "./helpers";
@@ -271,13 +272,10 @@ test("till: pairing, lock, shift, cart, dialogs, tender and refund, light and da
 });
 
 test.describe("billing", () => {
-  // The address /superadmin allows in tests (playwright.config.ts).
-  test.use({ extraHTTPHeaders: { "x-real-ip": "203.0.113.10" } });
-
   test("owner billing with an invoice and when paused, and the admin billing pages", async ({
     page,
   }) => {
-    const email = uniqueEmail("axe-billing");
+    const email = superadminEmail("axe");
     await signUpAndEnrol(page, email, "Axe billing");
     const orgId = await openDashboard(page);
     const inv = await issueInvoice(orgId);

@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { locations, organisations } from "./tenancy";
 
-export const tenderMethods = ["cash", "card"] as const;
+export const tenderMethods = ["cash", "card", "cheque"] as const;
 
 /**
  * The ways a location takes payment, e.g. "Cash", "Card – AIB terminal", "Card – SumUp". A card
@@ -51,7 +51,7 @@ export const tenderTypes = pgTable(
     // Vouchers are gone: only a RETIRED Voucher type may remain (payments point at it).
     check(
       "tender_types_method",
-      sql`${t.method} in ('cash', 'card') or (${t.method} = 'voucher' and ${t.archivedAt} is not null)`,
+      sql`${t.method} in ('cash', 'card', 'cheque') or (${t.method} = 'voucher' and ${t.archivedAt} is not null)`,
     ),
     check("tender_types_label", sql`char_length(btrim(${t.label})) between 1 and 40`),
   ],

@@ -19,9 +19,12 @@ const fakeBilling: Record<string, string> = {
   BILLING_ADDRESS: "1 Test Street, Dublin",
 };
 for (const [k, v] of Object.entries(fakeBilling)) process.env[k] ??= v;
-// /superadmin is reachable only from this documentation-range address. The tests present it with an
-// X-Real-IP header (the way the host's proxy does); without a header nobody is allowed in.
-process.env.SUPERADMIN_IP_ALLOWLIST ??= "203.0.113.10";
+// The logins that may open /superadmin in this run: one per test that needs it (superadminEmail() in
+// tests/e2e/helpers.ts). Made once here; the workers and the app under test inherit it.
+process.env.E2E_SUPERADMIN_RUN ??= Date.now().toString(36);
+process.env.SUPERADMIN_EMAILS = ["norow", "admin", "endtrial", "axe", "billing"]
+  .map((name) => `e2e-sa-${name}-${process.env.E2E_SUPERADMIN_RUN}@example.test`)
+  .join(",");
 
 export default defineConfig({
   testDir: "./tests/e2e",

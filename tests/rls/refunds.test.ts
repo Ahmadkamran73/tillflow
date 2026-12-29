@@ -11,12 +11,12 @@ const json = (ctx: Ctx, v: unknown) => ctx.sql.json(v as postgres.JSONValue);
 const WRONG = ["22023"];
 
 /** A 7.00 sale (2 x 3.50 tea, VAT-inclusive 23%): card 4.00 + cash 3.00. */
-async function makeSale(ctx: Ctx, shop: Shop, seq = 1) {
+async function makeSale(ctx: Ctx, shop: Shop, seq = 1, payments?: Record<string, unknown>[]) {
   const { pid, vid } = await seedProduct(ctx, shop.orgId, `sku-${randomUUID().slice(0, 6)}`);
   await ctx.sql`insert into stock_movements (id, org_id, variant_id, location_id, qty_delta, reason)
                 values (${randomUUID()}, ${shop.orgId}, ${vid}, ${shop.locationId}, 50, 'opening')`;
   const card = (
-    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = 'card'`
+    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = 'card' order by sort`
   )[0]!.id as string;
   const cash = (
     await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = 'cash'`
@@ -56,7 +56,7 @@ async function makeSale(ctx: Ctx, shop: Shop, seq = 1) {
         gross_cents: 700,
       },
     ],
-    payments: [
+    payments: payments ?? [
       { type_id: card, method: "card", amount: 400, tendered: 400, change: 0, tip: 50 },
       { type_id: cash, method: "cash", amount: 300, tendered: 300, change: 0 },
     ],
@@ -147,6 +147,33 @@ const refund = async (ctx: Ctx, shop: Shop, p: unknown) =>
     .r as string;
 
 describe("ops.record_refund", () => {
+  it("pays a cheque sale back by cheque, up to what the cheque took, never in cash or on a card", () =>
+    inWorld(async (ctx) => {
+      const a = ctx.world.a;
+      const cheque = (
+        await ctx.sql`select id from tender_types where location_id = ${a.locationId} and method = 'cheque'`
+      )[0]!.id as string;
+      const s = await makeSale(ctx, a, 1, [
+        { type_id: cheque, method: "cheque", amount: 700, tendered: 700, change: 0 },
+      ]);
+      const by = (method: string, type_id: string, amount = 350) => [{ method, type_id, amount }];
+      for (const legs of [by("cash", s.cash), by("card", s.card)]) {
+        await ctx.denied(() => refund(ctx, a, refundPayload(a, s, { legs })), ["22023"]);
+      }
+      const first = refundPayload(a, s, { legs: by("cheque", cheque) });
+      expect(await refund(ctx, a, first)).toBe("created");
+      const [found] = (
+        await ctx.sql`select ops.device_find_sale(${a.tokenHash},
+          ${json(ctx, { by: "id", id: s.saleId, internal: true })}) as r`
+      )[0]!.r as { refunded: Record<string, number> }[];
+      expect(found!.refunded).toMatchObject({ cash: 0, card: 0, cheque: 350 });
+      const second = refundPayload(a, s, { done: 1, seq: 2, legs: by("cheque", cheque) });
+      expect(await refund(ctx, a, second)).toBe("created");
+      const [back] = await ctx.sql`select sum(rp.amount_cents)::int as n from refund_payments rp
+        join refunds r on r.id = rp.refund_id where r.original_sale_id = ${s.saleId}`;
+      expect(back!.n).toBe(700);
+    }));
+
   it("records a partial refund at the original rate, restocks, and never touches the sale", () =>
     inWorld(async (ctx) => {
       const { sql, world } = ctx;
@@ -306,7 +333,16 @@ describe("ops.record_refund", () => {
       // spent: a second refund cannot reuse it
       await ctx.denied(
         () =>
-          refund(ctx, a, refundPayload(a, s, { done: 1, seq: 2, legs: secondLegs(s), over: { approval_id: approval } })),
+          refund(
+            ctx,
+            a,
+            refundPayload(a, s, {
+              done: 1,
+              seq: 2,
+              legs: secondLegs(s),
+              over: { approval_id: approval },
+            }),
+          ),
         ["42501"],
       );
       // a discount approval is not a refund approval
@@ -315,7 +351,16 @@ describe("ops.record_refund", () => {
                 values (${wrong}, ${a.orgId}, ${a.registerId}, ${a.manager.userId}, 'discount')`;
       await ctx.denied(
         () =>
-          refund(ctx, a, refundPayload(a, s, { done: 1, seq: 2, legs: secondLegs(s), over: { approval_id: wrong } })),
+          refund(
+            ctx,
+            a,
+            refundPayload(a, s, {
+              done: 1,
+              seq: 2,
+              legs: secondLegs(s),
+              over: { approval_id: wrong },
+            }),
+          ),
         ["42501"],
       );
       // an offline till names a manager: recorded as unverified; a cashier cannot be the approver
@@ -466,7 +511,12 @@ describe("ops.record_refund", () => {
       const mine = refundPayload(a, s);
       await refund(ctx, a, mine);
       // a refund rung by the manager
-      const theirs = refundPayload(a, s, { done: 1, seq: 2, legs: secondLegs(s), user: a.manager.userId });
+      const theirs = refundPayload(a, s, {
+        done: 1,
+        seq: 2,
+        legs: secondLegs(s),
+        user: a.manager.userId,
+      });
       await refund(ctx, a, theirs);
 
       const ids = async (actor: typeof a.cashier) =>
@@ -594,9 +644,48 @@ describe("hardening", () => {
     inWorld(async (ctx) => {
       const a = ctx.world.a;
       const s = await makeSale(ctx, a);
-      const p = refundPayload(a, s, { over: { cash_rounding: 2, amount: 352, client_amount: 352 } });
+      const p = refundPayload(a, s, {
+        over: { cash_rounding: 2, amount: 352, client_amount: 352 },
+      });
       (p.payments[0] as Record<string, unknown>).amount = 352;
       await ctx.denied(() => refund(ctx, a, p), WRONG);
+    }));
+
+  it("1-2c left after an exact card or cheque leg round to nothing, with no cash leg", () =>
+    inWorld(async (ctx) => {
+      const a = ctx.world.a;
+      for (const method of ["card", "cheque"]) {
+        const type_id = (
+          await ctx.sql`select id from tender_types where location_id = ${a.locationId}
+                          and method = ${method} order by sort`
+        )[0]!.id as string;
+        const seq = method === "card" ? 1 : 2;
+        const s = await makeSale(ctx, a, seq, [
+          { type_id, method, amount: 348, tendered: 348, change: 0 },
+          { type_id: null, method: "cash", amount: 352, tendered: 352, change: 0 },
+        ]);
+        const p = refundPayload(a, s, { seq, legs: [{ method, amount: 348, type_id }] });
+        Object.assign(p.refund, { cash_rounding: -2 });
+        expect(await refund(ctx, a, p)).toBe("created");
+        // 3c is not rounding: it is money still owed
+        const short = refundPayload(a, s, { done: 1, seq: seq + 10, legs: [] });
+        Object.assign(short.refund, { cash_rounding: -3 });
+        await ctx.denied(() => refund(ctx, a, short), WRONG);
+      }
+    }));
+
+  it("caps what a method pays back on its total, not on each leg", () =>
+    inWorld(async (ctx) => {
+      const a = ctx.world.a;
+      const s = await makeSale(ctx, a); // card 4.00 + cash 3.00
+      const two = refundPayload(a, s, {
+        qty: 2,
+        legs: [
+          { method: "card", amount: 350, type_id: s.card },
+          { method: "card", amount: 350, type_id: s.card },
+        ],
+      });
+      await ctx.denied(() => refund(ctx, a, two), WRONG);
     }));
 
   it("a refund cannot pre-date its sale, and a void is for the last two days", () =>
@@ -725,7 +814,14 @@ describe("hardening", () => {
             client_amount: due,
           },
           lines: [
-            { line_no: 1, qty: 1, restock: true, gross_cents: gross, vat_cents: vat, net_cents: gross - vat },
+            {
+              line_no: 1,
+              qty: 1,
+              restock: true,
+              gross_cents: gross,
+              vat_cents: vat,
+              net_cents: gross - vat,
+            },
           ],
           payments: [{ type_id: cash, method: "cash", amount: due, tip: 0 }],
         };
@@ -749,12 +845,28 @@ describe("server-signed serving tokens", () => {
   };
   const payloadFor = (a: Shop, user: string, over: Record<string, unknown> = {}) => {
     const now = Math.floor(Date.now() / 1000);
-    return { v: 1, u: user, o: a.orgId, r: a.registerId, p: 0, iat: now, exp: now + 3600, jti: randomUUID(), ...over };
+    return {
+      v: 1,
+      u: user,
+      o: a.orgId,
+      r: a.registerId,
+      p: 0,
+      iat: now,
+      exp: now + 3600,
+      jti: randomUUID(),
+      ...over,
+    };
   };
 
   let attemptSeq = 100;
   /** A refund above the 1.00 limit by the given cashier carrying the given token. */
-  async function attempt(ctx: Ctx, a: Shop, user: string, token: string | null, over: Record<string, unknown> = {}) {
+  async function attempt(
+    ctx: Ctx,
+    a: Shop,
+    user: string,
+    token: string | null,
+    over: Record<string, unknown> = {},
+  ) {
     await ctx.sql`update organisations set refund_override_cents = 100 where id = ${a.orgId}`;
     const n = ++attemptSeq; // each attempt is its own sale with its own receipt numbers
     const s = await makeSale(ctx, a, n);
@@ -762,9 +874,12 @@ describe("server-signed serving tokens", () => {
     return { s, p, result: await refund(ctx, a, p) };
   }
   const stateOf = async (ctx: Ctx, id: string) =>
-    (await ctx.sql`select approval_state from refunds where id = ${id}`)[0]!.approval_state as string;
+    (await ctx.sql`select approval_state from refunds where id = ${id}`)[0]!
+      .approval_state as string;
   const attentionOf = async (ctx: Ctx, orgId: string) =>
-    (await ctx.sql`select id, reason from sync_rejections where org_id = ${orgId}`).map((r) => r.reason);
+    (await ctx.sql`select id, reason from sync_rejections where org_id = ${orgId}`).map(
+      (r) => r.reason,
+    );
 
   it("a valid token proves a manager is serving: recorded as verified, nothing for Needs attention", () =>
     inWorld(async (ctx) => {
@@ -783,7 +898,8 @@ describe("server-signed serving tokens", () => {
       });
       expect(audit!.after).toHaveProperty("completed_at");
       expect(audit!.after).toHaveProperty("received_at");
-      const [row] = await ctx.sql`select approved_by, cashier_user_id from refunds where id = ${p.refund.id}`;
+      const [row] =
+        await ctx.sql`select approved_by, cashier_user_id from refunds where id = ${p.refund.id}`;
       expect(row).toEqual({ approved_by: a.manager.userId, cashier_user_id: a.manager.userId });
     }));
 
@@ -821,7 +937,12 @@ describe("server-signed serving tokens", () => {
       const forgedPayload = Buffer.from(
         JSON.stringify({ ...payloadFor(a, a.owner.userId) }),
       ).toString("base64");
-      for (const bad of [`${payload}.${flipped}`, `${forgedPayload}.${sig}`, "garbage", `${payload}`]) {
+      for (const bad of [
+        `${payload}.${flipped}`,
+        `${forgedPayload}.${sig}`,
+        "garbage",
+        `${payload}`,
+      ]) {
         const { p, result } = await attempt(ctx, a, a.manager.userId, bad);
         expect(result).toBe("created");
         expect(await stateOf(ctx, p.refund.id)).toBe("self");
@@ -835,7 +956,10 @@ describe("server-signed serving tokens", () => {
       const a = ctx.world.a;
       const now = Math.floor(Date.now() / 1000);
       // made an hour ago, expired half an hour ago: the refund is made NOW
-      const expired = await sign(ctx, payloadFor(a, a.manager.userId, { iat: now - 5400, exp: now - 1800 }));
+      const expired = await sign(
+        ctx,
+        payloadFor(a, a.manager.userId, { iat: now - 5400, exp: now - 1800 }),
+      );
       const one = await attempt(ctx, a, a.manager.userId, expired);
       expect(await stateOf(ctx, one.p.refund.id)).toBe("self");
 
@@ -869,7 +993,10 @@ describe("server-signed serving tokens", () => {
       const now = Math.floor(Date.now() / 1000);
       // the manager unlocked 2 hours ago (token valid for the hour after that), made the refund 1.5
       // hours ago offline, and the till syncs now
-      const token = await sign(ctx, payloadFor(a, a.manager.userId, { iat: now - 7200, exp: now - 3600 }));
+      const token = await sign(
+        ctx,
+        payloadFor(a, a.manager.userId, { iat: now - 7200, exp: now - 3600 }),
+      );
       await sql`update organisations set refund_override_cents = 100 where id = ${a.orgId}`;
       const s = await makeSale(ctx, a, 2);
       await sql`set local session_replication_role = replica`;
@@ -942,10 +1069,17 @@ describe("server-signed serving tokens", () => {
       const asManager = await attempt(ctx, a, a.manager.userId, null);
       expect(await stateOf(ctx, asManager.p.refund.id)).toBe("self");
       // not proven: no serving identity is recorded as proof
-      const [unproven] = await ctx.sql`select after from audit_log where entity_id = ${asManager.p.refund.id}`;
-      expect(unproven!.after).toMatchObject({ approval: "self", serving_verified: false, serving_user_id: null });
+      const [unproven] =
+        await ctx.sql`select after from audit_log where entity_id = ${asManager.p.refund.id}`;
+      expect(unproven!.after).toMatchObject({
+        approval: "self",
+        serving_verified: false,
+        serving_user_id: null,
+      });
       // 2. the cashier's till names a manager as approver
-      const named = await attempt(ctx, a, a.cashier.userId, null, { claimed_approver: a.manager.userId });
+      const named = await attempt(ctx, a, a.cashier.userId, null, {
+        claimed_approver: a.manager.userId,
+      });
       expect(await stateOf(ctx, named.p.refund.id)).toBe("unverified");
       // 3. both are in Needs attention for a manager to check
       expect(await attentionOf(ctx, a.orgId)).toEqual(["refund_unverified", "refund_unverified"]);
@@ -1002,8 +1136,16 @@ describe("server-signed serving tokens", () => {
       const good = await issue(ctx, a, a.manager.userId);
       const [payload, sig] = good.split(".");
       const now = Math.floor(Date.now() / 1000);
-      const expired = await sign(ctx, payloadFor(a, a.manager.userId, { iat: now - 7200, exp: now - 3600 }));
-      for (const bad of [null, "garbage", `${payload}.${sig!.replace(/^./, (c) => (c === "0" ? "1" : "0"))}`, expired]) {
+      const expired = await sign(
+        ctx,
+        payloadFor(a, a.manager.userId, { iat: now - 7200, exp: now - 3600 }),
+      );
+      for (const bad of [
+        null,
+        "garbage",
+        `${payload}.${sig!.replace(/^./, (c) => (c === "0" ? "1" : "0"))}`,
+        expired,
+      ]) {
         expect(await find(bad)).toHaveLength(0);
       }
       // a lookup is stricter than a refund: an expired token gets no day of grace
@@ -1042,7 +1184,8 @@ describe("bound approvals, unverified refunds, lookup scope", () => {
       const p = refundPayload(a, first, { over: { approval_id: good } });
       expect(await refund(ctx, a, p)).toBe("created");
       expect(
-        (await sql`select approval_state from refunds where id = ${p.refund.id}`)[0]!.approval_state,
+        (await sql`select approval_state from refunds where id = ${p.refund.id}`)[0]!
+          .approval_state,
       ).toBe("verified");
       // an approval with no sale (the old kind) is not accepted for a refund at all
       const unbound = randomUUID();
@@ -1053,7 +1196,12 @@ describe("bound approvals, unverified refunds, lookup scope", () => {
           refund(
             ctx,
             a,
-            refundPayload(a, first, { done: 1, seq: 2, legs: secondLegs(first), over: { approval_id: unbound } }),
+            refundPayload(a, first, {
+              done: 1,
+              seq: 2,
+              legs: secondLegs(first),
+              over: { approval_id: unbound },
+            }),
           ),
         ["42501"],
       );
@@ -1098,11 +1246,17 @@ describe("bound approvals, unverified refunds, lookup scope", () => {
         [claimed.refund.id, "refund_unverified", "open"],
         [self.refund.id, "refund_unverified", "open"],
       ]);
-      expect(rows[0]!.detail).toMatchObject({ kind: "refund", recorded: true, state: "unverified" });
+      expect(rows[0]!.detail).toMatchObject({
+        kind: "refund",
+        recorded: true,
+        state: "unverified",
+      });
       expect(rows[1]!.detail).toMatchObject({ state: "self" });
       // a manager closes it with a note (audited); the refund itself is untouched
-      await ctx.as(a.manager, () =>
-        sql`select public.resolve_sync_rejection(${claimed.refund.id}, 'Checked with the cashier', ${randomUUID()})`,
+      await ctx.as(
+        a.manager,
+        () =>
+          sql`select public.resolve_sync_rejection(${claimed.refund.id}, 'Checked with the cashier', ${randomUUID()})`,
       );
       expect(
         (await sql`select status from sync_rejections where id = ${claimed.refund.id}`)[0]!.status,
@@ -1125,7 +1279,12 @@ describe("bound approvals, unverified refunds, lookup scope", () => {
         await refund(
           ctx,
           a,
-          refundPayload(a, s, { done: 1, seq: 2, legs: secondLegs(s), over: { approval_id: good } }),
+          refundPayload(a, s, {
+            done: 1,
+            seq: 2,
+            legs: secondLegs(s),
+            over: { approval_id: good },
+          }),
         ),
       ).toBe("created");
       expect(
@@ -1303,12 +1462,18 @@ describe("exchanges", () => {
       expect(await record(exchangeSalePayload(a, s, exSale, ex.refund.id))).toBe("created");
       // refund the exchange sale (one 5.00 line, 3.50 of it paid by credit, 1.50 in cash)
       const refundOfSale = (legs: { method: string; amount: number; type_id?: string }[]) => {
-        const p = refundPayload(a, { ...s, saleId: exSale }, { legs, seq: 7, user: a.manager.userId });
+        const p = refundPayload(
+          a,
+          { ...s, saleId: exSale },
+          { legs, seq: 7, user: a.manager.userId },
+        );
         p.refund.items_total = 500;
         p.refund.vat = 93;
         p.refund.amount = legs.reduce((n, l) => n + l.amount, 0);
         p.refund.client_amount = p.refund.amount;
-        p.lines = [{ line_no: 1, qty: 1, restock: true, gross_cents: 500, vat_cents: 93, net_cents: 407 }];
+        p.lines = [
+          { line_no: 1, qty: 1, restock: true, gross_cents: 500, vat_cents: 93, net_cents: 407 },
+        ];
         return p;
       };
       // all of it in cash or on a card: the credit part is not money

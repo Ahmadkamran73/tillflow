@@ -94,16 +94,24 @@ export async function listProducts(
   if (categoryId && z.uuid().safeParse(categoryId).success)
     query = query.eq("category_id", categoryId);
   if (search) {
-    // An exact SKU or barcode also finds the product, whatever its name.
-    const { data: hits } = await supabase
-      .from("variants")
-      .select("product_id")
-      .eq("org_id", orgId)
-      .or(`barcode.eq."${search}",sku.eq."${search}"`);
-    const ids = z
-      .array(z.object({ product_id: uuid }))
-      .parse(hits ?? [])
-      .map((h) => h.product_id);
+    // A SKU or barcode also finds the product, whatever its name: always when it is exact, and
+    // while it is still being typed (3 characters or more) for the first 100 that start with it.
+    const codes = (filter: string) =>
+      supabase.from("variants").select("product_id").eq("org_id", orgId).or(filter).limit(100);
+    const hits = await Promise.all([
+      codes(`barcode.eq."${search}",sku.eq."${search}"`),
+      ...(search.length >= 3
+        ? [codes(`barcode.ilike."${search}*",sku.ilike."${search}*"`).order("product_id")]
+        : []),
+    ]);
+    const ids = [
+      ...new Set(
+        z
+          .array(z.object({ product_id: uuid }))
+          .parse(hits.flatMap((h) => h.data ?? []))
+          .map((h) => h.product_id),
+      ),
+    ];
     query = query.or(
       ids.length ? `name.ilike."*${search}*",id.in.(${ids.join(",")})` : `name.ilike."*${search}*"`,
     );

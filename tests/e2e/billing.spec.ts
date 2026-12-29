@@ -8,6 +8,7 @@ import {
   openDashboard,
   openTill,
   signUpAndEnrol,
+  superadminEmail,
   uniqueEmail,
   unlockTill,
 } from "./helpers";
@@ -23,10 +24,7 @@ test.afterAll(() => sql.end());
 // (with fully parallel tests a worker could close it and then run another test of this file).
 test.describe.configure({ mode: "serial" });
 
-test.use({
-  viewport: { width: 1024, height: 768 },
-  extraHTTPHeaders: { "x-real-ip": "203.0.113.10" }, // the allowlisted address for /superadmin
-});
+test.use({ viewport: { width: 1024, height: 768 } });
 test.setTimeout(240_000);
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -76,7 +74,7 @@ test("an owner sees the invoice and the payment reference, copies it and downloa
 test("a paused business is read-only on the till, still exports, and a super-admin reopens it by marking the invoice paid", async ({
   page,
 }) => {
-  const email = uniqueEmail("billing-admin");
+  const email = superadminEmail("billing");
   await signUpAndEnrol(page, email, "E2E paused");
   const orgId = await openDashboard(page);
 

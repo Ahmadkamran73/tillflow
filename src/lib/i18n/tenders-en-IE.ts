@@ -2,11 +2,12 @@
 export const tendersEnIE = {
   "tenders.title": "Payment types",
   "tenders.body":
-    "The ways your till takes payment. Card means a payment taken on your own card terminal: Tillflow only records the amount, never card details. Add one per terminal (for example Card - AIB terminal).",
+    "The ways your till takes payment. Card means a payment taken on your own card terminal: Tillflow only records the amount, never card details. Credit card and Debit card are both card payments. Remove any you do not use, or add one per terminal (for example Card - AIB terminal). A cheque records the amount and, if you like, the cheque number.",
   "tenders.cashNote": "Cash is built in and cannot be changed or removed.",
   "tenders.method": "Type",
   "tenders.method.card": "Card (your own terminal)",
   "tenders.method.cash": "Cash",
+  "tenders.method.cheque": "Cheque",
   "tenders.label": "Name on the till",
   "tenders.add": "Add payment type",
   "tenders.rename": "Rename",
@@ -20,7 +21,7 @@ export const tendersEnIE = {
   "tenders.list": "Payment types",
   "sales.byTender": "Today by payment type",
   "sales.byTenderNote":
-    "Compare the card total with your card terminal's end-of-day report. Tips are on top of the sale amount.",
+    "Compare the total of your card payments with your card terminal's end-of-day report. Tips are on top of the sale amount.",
   "sales.byTenderNone": "No payments yet today.",
   "sales.tender.type": "Payment type",
   "sales.tender.count": "Payments",

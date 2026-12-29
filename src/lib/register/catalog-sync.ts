@@ -11,7 +11,10 @@ export class UnpairedError extends Error {}
  */
 export async function refreshCatalog(db: RegisterDb, orgId: string): Promise<void> {
   const cursor = (await db.meta.get("cursor"))?.value;
-  const url = `/api/v1/catalog/${orgId}${typeof cursor === "string" ? `?since=${encodeURIComponent(cursor)}` : ""}`;
+  // `cheque=1`: this version of the till knows cheques (see the route).
+  const query = new URLSearchParams({ cheque: "1" });
+  if (typeof cursor === "string") query.set("since", cursor);
+  const url = `/api/v1/catalog/${orgId}?${query}`;
   const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
   if (res.status === 401 || res.status === 403 || res.status === 404) throw new UnpairedError();
   // A redirect (to a login page, say) is HTML, which must not parse as a feed.

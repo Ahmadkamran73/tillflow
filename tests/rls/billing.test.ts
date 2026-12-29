@@ -917,6 +917,14 @@ describe("the pause gate follows the device token, not the payload", () => {
     }));
 });
 
+/** The invoice job's list, for one shop only: the local database may hold other shops. */
+async function candidatesOf(ctx: Ctx, shop: Shop) {
+  const [r] = await ctx.sql`select ops.billing_candidates() as c`;
+  return (r!.c as { org_id: string; resumed_on: string | null }[]).filter(
+    (c) => c.org_id === shop.orgId,
+  );
+}
+
 describe("paused months are not billed (owner decision 2026-10-17)", () => {
   it("paying while paused records the reopening day; paying while open does not", () =>
     inWorld(async (ctx) => {
@@ -959,15 +967,13 @@ describe("paused months are not billed (owner decision 2026-10-17)", () => {
         await ctx.sql`select resumed_on::text as r, anchor_date::text as a from subscriptions where org_id = ${a.orgId}`;
       expect(s1!.r).not.toBeNull();
       // the unpaid invoice still blocks a new one; once it is paid the job is told the reopening day
-      const [none] = await ctx.sql`select ops.billing_candidates() as c`;
-      expect(none!.c as unknown[]).toHaveLength(0);
+      expect(await candidatesOf(ctx, a)).toHaveLength(0);
       await ctx.as(
         admin,
         () => ctx.sql`select public.admin_mark_paid(${first.r.id}, 'SEPA 777', current_date)`,
         AAL2,
       );
-      const [c] = await ctx.sql`select ops.billing_candidates() as c`;
-      expect((c!.c as { resumed_on: string | null }[])[0]!.resumed_on).toBe(s1!.r);
+      expect((await candidatesOf(ctx, a))[0]!.resumed_on).toBe(s1!.r);
     }));
 
   it("an invoice that starts on the reopening day becomes the new anchor", () =>
@@ -978,8 +984,7 @@ describe("paused months are not billed (owner decision 2026-10-17)", () => {
       await ctx.sql`update billing_invoices set status = 'paid', paid_at = now(), paid_on = current_date,
                       bank_reference = 'SEPA 1', marked_paid_by = ${randomUUID()} where org_id = ${a.orgId}`;
       await ctx.sql`update subscriptions set resumed_on = '2027-03-10' where org_id = ${a.orgId}`;
-      const [c] = await ctx.sql`select ops.billing_candidates() as c`;
-      expect((c!.c as { resumed_on: string }[])[0]!.resumed_on).toBe("2027-03-10");
+      expect((await candidatesOf(ctx, a))[0]!.resumed_on).toBe("2027-03-10");
       await issue(ctx, a, {
         period_start: "2027-03-10",
         period_end: "2027-04-10",

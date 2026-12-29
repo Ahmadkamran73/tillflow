@@ -1,3 +1,4 @@
+import { TOTP_INPUT_LENGTH } from "@/lib/auth/schemas";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -34,7 +35,7 @@ export default async function MfaPage({
                 label: "6-digit code",
                 autoComplete: "one-time-code",
                 inputMode: "numeric",
-                maxLength: 6,
+                maxLength: TOTP_INPUT_LENGTH,
               },
             ]}
           />
