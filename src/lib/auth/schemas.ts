@@ -33,10 +33,13 @@ export const resetPasswordInput = z
 export const totpCodeInput = z.object({
   code: z
     .string()
-    .trim()
-    .regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app."),
+    // Authenticator apps show "123 456", so a pasted or copied-out code often has the space.
+    .transform((v) => v.replace(/\s/g, ""))
+    .pipe(z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app.")),
 });
 export const mfaEnrolVerifyInput = totpCodeInput.extend({ factorId: z.uuid() });
+/** `maxLength` of a code input: six digits and the space apps show in the middle. */
+export const TOTP_INPUT_LENGTH = 7;
 /** Most authenticator apps one login may have: a main phone plus backups. */
 export const MAX_AUTHENTICATORS = 5;
 

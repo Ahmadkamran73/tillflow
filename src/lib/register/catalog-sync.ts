@@ -11,7 +11,10 @@ export class UnpairedError extends Error {}
  */
 export async function refreshCatalog(db: RegisterDb, orgId: string): Promise<void> {
   const cursor = (await db.meta.get("cursor"))?.value;
-  const url = `/api/v1/catalog/${orgId}${typeof cursor === "string" ? `?since=${encodeURIComponent(cursor)}` : ""}`;
+  // `cheque=1`: this version of the till knows cheques (see the route).
+  const query = new URLSearchParams({ cheque: "1" });
+  if (typeof cursor === "string") query.set("since", cursor);
+  const url = `/api/v1/catalog/${orgId}?${query}`;
   const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
   if (res.status === 401 || res.status === 403 || res.status === 404) throw new UnpairedError();
   // A redirect (to a login page, say) is HTML, which must not parse as a feed.
@@ -63,4 +66,29 @@ export async function refreshCatalog(db: RegisterDb, orgId: string): Promise<voi
       ]);
     },
   );
+  await refreshLogo(db, orgId, feed.org.logoVersion);
+}
+
+/** The shop's logo as this device holds it, to print receipts offline. */
+export type StoredLogo = { version: string; url: string };
+
+/** Downloads the logo only when it changed. A failure is tried again on the next refresh. */
+async function refreshLogo(db: RegisterDb, orgId: string, version: string | null) {
+  const held = (await db.meta.get("logo"))?.value as StoredLogo | undefined;
+  if (version === (held?.version ?? null)) return;
+  if (version === null) return db.meta.delete("logo");
+  const res = await fetch(`/api/v1/register/logo?orgId=${orgId}`, {
+    cache: "no-store",
+    credentials: "same-origin",
+  }).catch(() => null);
+  if (!res?.ok || res.headers.get("content-type") !== "image/png") return;
+  const blob = await res.blob().catch(() => null);
+  if (!blob) return;
+  const url = await new Promise<string | null>((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => done(null);
+    reader.readAsDataURL(blob);
+  });
+  if (url) await db.meta.put({ key: "logo", value: { version, url } satisfies StoredLogo });
 }

@@ -14,6 +14,7 @@ declare global {
 
 test("cash sale: change, rounding line, numbered receipt, browser print, VAT invoice", async ({
   page,
+  browser,
 }) => {
   // The browser-print fallback: count window.print() calls instead of opening a dialog.
   await page.addInitScript(() => {
@@ -29,7 +30,11 @@ test("cash sale: change, rounding line, numbered receipt, browser print, VAT inv
   await hydrated(page);
   await page.getByLabel("Name").fill("Tea bags");
   await page.getByLabel("Price (including VAT)").fill("12.34");
+  // A scanner types the code and presses Enter: the form must stay open, not submit.
   await page.getByLabel("Barcode").fill("5012345678900");
+  await page.getByLabel("Barcode").press("Enter");
+  await expect(page).toHaveURL(/\/products\/new$/);
+  await expect(page.getByLabel("Barcode")).toHaveValue("5012345678900");
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/products\?saved=1$/);
 
@@ -58,7 +63,12 @@ test("cash sale: change, rounding line, numbered receipt, browser print, VAT inv
   await page.emulateMedia({ media: "print" });
   await expect(receipt).toBeVisible();
   await expect(page.getByRole("button", { name: "New sale" })).toBeHidden();
-  await page.emulateMedia({ media: "screen" });
+  await page.emulateMedia({ media: null });
+  // One sheet of A4 and one length of till roll: the hidden till screen must not add blank pages.
+  const pages = async (options: Parameters<typeof page.pdf>[0]) =>
+    (await page.pdf(options)).toString("latin1").match(/\/Type\s*\/Page\b(?!s)/g)?.length;
+  expect(await pages({ format: "A4" })).toBe(1);
+  expect(await pages({ width: "80mm", height: "297mm" })).toBe(1);
 
   await page.getByRole("button", { name: "Print receipt" }).click();
   await expect.poll(prints).toBe(2);
@@ -76,10 +86,37 @@ test("cash sale: change, rounding line, numbered receipt, browser print, VAT inv
   await page.getByLabel("Customer VAT number").fill("IE1234567T");
   await page.getByRole("button", { name: "Print invoice" }).click();
   await expect.poll(prints).toBe(4);
-  await expect(receipt).toContainText("VAT INVOICE");
+  await expect(receipt).toContainText("VAT invoice");
   await expect(receipt).toContainText("Acme Ltd");
   await expect(receipt).toContainText("IE1234567T");
   await expect(receipt).toContainText("Till 1 · 000002");
+
+  // The sale is kept: the back office shows the same receipt from the saved rows, and prints it.
+  await expect(async () => {
+    await page.goto(`/o/${orgId}/sales`);
+    await expect(page.getByRole("link", { name: "Till 1 · 000001" })).toBeVisible({
+      timeout: 2000,
+    });
+  }).toPass({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Till 1 · 000001" }).click();
+  await expect(page.getByRole("heading", { name: "Receipt Till 1 · 000001" })).toBeVisible();
+  const saved = page.locator(".print-report");
+  for (const text of ["IE6388047V", "Tea bags", "VAT 23%", "€12.35", "€20.00", "€7.65"]) {
+    await expect(saved).toContainText(text);
+  }
+  expect(await pages({ format: "A4" })).toBe(1);
+  const savedUrl = new URL(page.url()).pathname;
+  await page.goto(`/o/${orgId}/sales?day=2020-01-01`);
+  await expect(page.getByText("No sales on this day.")).toBeVisible();
+
+  // Another shop's owner gets a 404 for it, under this shop's address and under their own.
+  const other = await (await browser.newContext()).newPage();
+  await signUpAndEnrol(other, uniqueEmail("receipt-other"), "E2E other shop");
+  const otherOrg = await openDashboard(other);
+  for (const path of [savedUrl, savedUrl.replace(orgId, otherOrg)]) {
+    expect((await other.goto(path))?.status(), path).toBe(404);
+  }
+  await other.context().close();
 });
 
 test("tender: a short amount is refused", async ({ page }) => {

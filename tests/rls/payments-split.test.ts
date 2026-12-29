@@ -59,8 +59,9 @@ function sale(
 const record = async (ctx: Ctx, p: unknown) =>
   (await ctx.sql`select ops.record_sale(${json(ctx, p)}) as r`)[0]!.r as string;
 const typeId = async (ctx: Ctx, loc: string, method: string) =>
-  (await ctx.sql`select id from tender_types where location_id = ${loc} and method = ${method}`)[0]!
-    .id as string;
+  (
+    await ctx.sql`select id from tender_types where location_id = ${loc} and method = ${method} order by sort`
+  )[0]!.id as string;
 const payCount = async (ctx: Ctx, org: string) =>
   (await ctx.sql`select count(*)::int as n from payments where org_id = ${org}`)[0]!.n as number;
 
@@ -99,6 +100,30 @@ describe("ops.record_sale with split payments", () => {
       ).toEqual([
         ["card", "Card", 400, 50, 0, "AUTH 123456"],
         ["cash", "Cash", 300, 0, 200, null],
+      ]);
+    }));
+
+  it("stores a cheque with its number; no change, no tip, and only against a cheque type", () =>
+    inWorld(async (ctx) => {
+      const a = ctx.world.a;
+      const { pid, vid } = await seedProduct(ctx, a.orgId);
+      const cheque = await typeId(ctx, a.locationId, "cheque");
+      const card = await typeId(ctx, a.locationId, "card");
+      const pay = { type_id: cheque, method: "cheque", amount: 700, tendered: 700, change: 0 };
+      for (const bad of [
+        { ...pay, tendered: 1000, change: 300 },
+        { ...pay, tip: 50 },
+        { ...pay, type_id: card },
+      ]) {
+        await ctx.denied(() => record(ctx, sale(a, vid, pid, [bad])), ["22023", "23514"]);
+      }
+      expect(await record(ctx, sale(a, vid, pid, [{ ...pay, reference: "000123" }]))).toBe(
+        "created",
+      );
+      const rows = await ctx.sql`select method, label, amount_cents, provider_ref
+                                 from payments where org_id = ${a.orgId}`;
+      expect(rows).toEqual([
+        { method: "cheque", label: "Cheque", amount_cents: 700, provider_ref: "000123" },
       ]);
     }));
 

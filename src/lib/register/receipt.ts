@@ -54,7 +54,7 @@ export type Receipt = {
   /** One per payment: cash shows what was handed over; card what it settled. */
   payments: {
     label: string;
-    method: "cash" | "card" | "exchange";
+    method: "cash" | "card" | "cheque" | "exchange" | "voucher";
     cents: number;
     /** Card tip, outside the total. */
     tipCents: number;
@@ -78,6 +78,20 @@ export function addMonths(date: string, months: number): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${ny}-${p(nm)}-${p(Math.min(d, last))}`;
 }
+
+/** Shop-local date and time as printed, e.g. "05/10/2026 14:32". */
+export const formatShopDateTime = (when: Date, timeZone: string) =>
+  new Intl.DateTimeFormat("en-IE", {
+    timeZone,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+    .format(when)
+    .replace(",", "");
 
 const ddmmyyyy = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -103,15 +117,6 @@ export function buildReceipt(args: {
   );
   if (!settlement.ok) throw new RangeError(`payments do not settle the sale: ${settlement.error}`);
   const when = new Date(sale.completedAt);
-  const fmt = new Intl.DateTimeFormat("en-IE", {
-    timeZone: header.timezone,
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
   const saleDay = localDate(when, header.timezone);
   const isInvoice = !!args.asInvoice && !!sale.invoice;
 
@@ -169,7 +174,7 @@ export function buildReceipt(args: {
     takeAway: sale.cart.mode === "take_away",
     ...(sale.cart.orderName ? { orderName: sale.cart.orderName } : {}),
     number: receiptNo(args.registerName, sale.receiptSeq),
-    dateTime: fmt.format(when).replace(",", ""),
+    dateTime: formatShopDateTime(when, header.timezone),
     business: {
       name: header.legalName || header.name,
       vatNumber: header.vatNumber,
@@ -226,7 +231,7 @@ export function giftReceiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptL
   return out;
 }
 
-const pct = (bp: number) => `${bp / 100}%`; // display only
+export const ratePercent = (bp: number) => `${bp / 100}%`; // display only
 
 /** Plain-text receipt, one string per printed line, none longer than `cols`. */
 export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabels): string[] {
@@ -278,7 +283,7 @@ export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabel
     if (l.discountCents > 0) wrap(`${labels.discount} -${formatCents(l.discountCents)}`, "  ");
     if (r.kind === "vat_invoice")
       wrap(
-        `${labels.net} ${formatCents(l.netCents)} ${labels.vat} ${pct(l.rateBp)} ${formatCents(l.vatCents)}`,
+        `${labels.net} ${formatCents(l.netCents)} ${labels.vat} ${ratePercent(l.rateBp)} ${formatCents(l.vatCents)}`,
         "  ",
       );
     if (l.warrantyEnds) wrap(`${labels.warrantyUntil} ${l.warrantyEnds}`, "  ");
@@ -299,7 +304,7 @@ export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabel
   rule();
   for (const v of r.vat)
     row(
-      `${labels.vat} ${pct(v.rateBp)} (${labels.net} ${formatCents(v.netCents)})`,
+      `${labels.vat} ${ratePercent(v.rateBp)} (${labels.net} ${formatCents(v.netCents)})`,
       formatCents(v.vatCents),
     );
   if (r.footer) {

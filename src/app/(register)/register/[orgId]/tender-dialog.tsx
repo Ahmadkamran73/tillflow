@@ -26,7 +26,7 @@ export type TenderOption = { id: string | null; method: TenderMethod; label: str
 const toLine = (x: LocalTender) => ({ method: x.method, amount: x.amountCents, tip: x.tipCents });
 
 /**
- * Split tender. Card amounts are added first (the shop's own terminal takes the card;
+ * Split tender. Card and cheque amounts are added first (the shop's own terminal takes the card;
  * Tillflow only records it), cash comes last and completes the sale, because change can only ever
  * come from cash. Everything shown comes from `settleTenders` in the money library; the server
  * re-checks the same sums.
@@ -90,7 +90,7 @@ export function TenderDialog({
   const invalid = (field: "amount" | "reference" | "tip") => error !== "" && errorField === field;
 
   const settlement = settleTenders(total, tenders.map(toLine), { roundCash });
-  const left = defaultNonCashAmount(total, tenders.map(toLine)); // what card/cash still have to settle
+  const left = defaultNonCashAmount(total, tenders.map(toLine)); // what card/cheque/cash still have to settle
   const hasCash = tenders.some((x) => x.method === "cash");
 
   useEffect(() => {
@@ -207,6 +207,7 @@ export function TenderDialog({
   }
 
   const cashDue = cashDueOf(left, roundCash);
+  const cheque = panel?.method === "cheque";
   // Cash is offered only while something is left to pay and there is no cash tender yet.
   const offered = options.filter((o) => (o.method === "cash" ? !hasCash && left > 0 : left > 0));
 
@@ -361,9 +362,9 @@ export function TenderDialog({
             }}
           >
             <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("tender.cardAmount")}
+              {t(cheque ? "tender.chequeAmount" : "tender.cardAmount")}
               <span className="text-muted-foreground text-xs font-normal">
-                {t("tender.cardHint")}
+                {t(cheque ? "tender.chequeHint" : "tender.cardHint")}
               </span>
               <Input
                 inputMode="decimal"
@@ -380,9 +381,9 @@ export function TenderDialog({
               />
             </label>
             <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("tender.reference")}
+              {t(cheque ? "tender.chequeNumber" : "tender.reference")}
               <span className="text-muted-foreground text-xs font-normal">
-                {t("tender.referenceHint")}
+                {t(cheque ? "tender.chequeNumberHint" : "tender.referenceHint")}
               </span>
               <Input
                 autoComplete="off"
@@ -420,7 +421,7 @@ export function TenderDialog({
               </label>
             )}
             <Button type="submit" size="touch">
-              {t("tender.approved")}
+              {t(cheque ? "tender.chequeTaken" : "tender.approved")}
             </Button>
           </form>
         </div>

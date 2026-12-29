@@ -26,6 +26,22 @@ describe("settleTenders with exchange credit", () => {
   });
 });
 
+describe("settleTenders with a cheque", () => {
+  const cheque = (amount: number, tip?: number): TenderLine => ({ method: "cheque", amount, tip });
+
+  it("settles exactly: never rounded, no change, no tip", () => {
+    expect(settleTenders(1633, [cheque(1633)])).toMatchObject({ ok: true, rounding: 0, change: 0 });
+    expect(settleTenders(1633, [cheque(2000)]).error).toBe("non_cash_over");
+    expect(settleTenders(1633, [cheque(1633, 100)]).error).toBe("tip_not_card");
+  });
+
+  it("splits with cards and cash: only the cash share is rounded", () => {
+    const s = settleTenders(3333, [card(1000), card(500), cheque(1000), cash(1000)]);
+    expect(s).toMatchObject({ nonCash: 2500, cashShare: 833, rounding: 2, change: 165, ok: true });
+    expect(defaultNonCashAmount(3333, [card(1000), cheque(1000)])).toBe(1333);
+  });
+});
+
 describe("settleTenders", () => {
   it("cash only matches the single-cash behaviour (5c rounding, change)", () => {
     const s = settleTenders(1633, [cash(2000)]);

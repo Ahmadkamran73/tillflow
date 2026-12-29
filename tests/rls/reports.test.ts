@@ -39,7 +39,7 @@ async function sell(ctx: Ctx, shop: Shop, o: SaleOpts) {
     await ctx.sql`update products set category_id = ${cid} where id = ${pid}`;
   }
   const card = (
-    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = 'card'`
+    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = 'card' order by sort`
   )[0]!.id as string;
   const gross = 350 * qty;
   const vat = qty === 2 ? 131 : 65;
@@ -405,7 +405,9 @@ describe("daily_sales_summary", () => {
           client_amount: 0,
           exchange_sale_id: exSale,
         },
-        lines: [{ line_no: 1, qty: 1, restock: true, gross_cents: 350, vat_cents: 66, net_cents: 284 }],
+        lines: [
+          { line_no: 1, qty: 1, restock: true, gross_cents: 350, vat_cents: 66, net_cents: 284 },
+        ],
         payments: [{ type_id: null, method: "exchange", amount: 350, tip: 0 }],
       };
       await ctx.sql`select ops.record_refund(${json(ctx, refund)}, ${a.tokenHash})`;
@@ -452,14 +454,19 @@ describe("daily_sales_summary", () => {
           { type_id: cash, method: "cash", amount: 150, tendered: 150, change: 0 },
         ],
       };
-      const r = (await ctx.sql`select ops.record_sale(${json(ctx, sale)}, ${a.tokenHash}) as r`)[0]!.r;
+      const r = (await ctx.sql`select ops.record_sale(${json(ctx, sale)}, ${a.tokenHash}) as r`)[0]!
+        .r;
       expect(r).toBe("created");
 
       const day = await localDay(ctx, new Date());
       await rebuild(ctx, a, day);
       const [total] = await summary(ctx, a, day, "total");
       // Real money in: 7.00 card + 1.50 cash = 8.50 = 12.00 sold - 3.50 returned as credit.
-      expect(total).toMatchObject({ gross_cents: 1200, refund_gross_cents: 350, refund_vat_cents: 66 });
+      expect(total).toMatchObject({
+        gross_cents: 1200,
+        refund_gross_cents: 350,
+        refund_vat_cents: 66,
+      });
       const tenders = await summary(ctx, a, day, "tender");
       const exchange = tenders.find((t) => String(t.label).toLowerCase().includes("exchange"));
       expect(exchange).toMatchObject({ gross_cents: 350, refund_gross_cents: 350 }); // nets to nothing

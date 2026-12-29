@@ -43,6 +43,21 @@ test("general: create, search, filter, edit, and a duplicate barcode is refused"
   await expect(row).toContainText("5012345678900");
   await expect(row).toContainText("12");
 
+  // Results follow the typing: no button, a part of the name or the start of the barcode.
+  const search = page.getByLabel("Search by name, SKU or barcode");
+  await hydrated(page);
+  await search.pressSequentially("nothing");
+  await expect(page.getByText("No products match your search.")).toBeVisible();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("nothing");
+  await search.fill("ea ba");
+  await expect(page.getByRole("link", { name: "Tea bags" })).toBeVisible();
+  await expect(page.getByText("Found: 1")).toBeVisible();
+  await search.fill("nothing");
+  await expect(page.getByText("No products match your search.")).toBeVisible();
+  await search.fill("50123");
+  await expect(page.getByRole("link", { name: "Tea bags" })).toBeVisible();
+
   // Search by exact barcode, by name, and filter by category.
   await page.getByLabel("Search by name, SKU or barcode").fill("5012345678900");
   await page.getByRole("button", { name: "Search" }).click();

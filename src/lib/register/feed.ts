@@ -30,6 +30,8 @@ export const feedSchema = z.object({
     serviceChargeBp: z.int().min(0).max(2500).default(0),
     /** The business is paused (unpaid invoice): the till shows a notice and takes no sale. */
     readOnly: z.boolean().default(false),
+    /** Names the shop's logo picture; the till downloads it when it does not hold this version. */
+    logoVersion: z.string().nullable().default(null),
   }),
   /** Restaurants: the dining areas and tables of this till's location (live ones only). */
   floors: z.array(z.object({ id: z.string(), name: z.string(), sort: z.int() })).default([]),
@@ -73,7 +75,7 @@ export const feedSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        method: z.enum(["cash", "card"]),
+        method: z.enum(["cash", "card", "cheque"]),
         label: z.string(),
         sort: z.int(),
       }),

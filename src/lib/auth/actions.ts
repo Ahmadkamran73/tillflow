@@ -219,10 +219,21 @@ export async function signOutAction(): Promise<void> {
 // ---------------------------------------------------------------- TOTP MFA
 
 const WRONG_CODE = "That code is not correct. Check your app and try again.";
+const CHECK_UNAVAILABLE = "We could not check your code just now. Wait a minute and try again.";
+const SETUP_EXPIRED = "That set-up has expired. Reload the page and start again.";
+
+/** The message for a refused set-up code. Only a wrong code is called wrong. */
+function enrolCodeError(action: string, error: { code?: string; status?: number }): string {
+  if (error.code === "mfa_verification_failed") return WRONG_CODE;
+  logAuthError(action, error);
+  // Starting set-up again (for example in another tab) replaces the earlier one.
+  return error.code === "mfa_factor_not_found" ? SETUP_EXPIRED : CHECK_UNAVAILABLE;
+}
 
 type AuthClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-type CodeCheck = { status: "ok" | "none" | "wrong" } | { status: "limited"; message: string };
+type CodeCheck =
+  { status: "ok" | "none" | "wrong" | "unavailable" } | { status: "limited"; message: string };
 
 /**
  * Checks a code against each of the user's verified authenticators and stops at the first that
@@ -236,23 +247,33 @@ async function verifyWithAnyAuthenticator(
   code: string,
   action: string,
 ): Promise<CodeCheck> {
-  const { data } = await supabase.auth.mfa.listFactors();
+  const { data, error: listError } = await supabase.auth.mfa.listFactors();
+  if (listError) {
+    logAuthError(action, listError);
+    return { status: "unavailable" };
+  }
   const factors = (data?.totp ?? []).filter((f) => f.status === "verified");
   if (factors.length === 0) return { status: "none" };
+  let unchecked = false;
   for (const factor of factors) {
     const limited = await authRateLimitError("mfa-check", userId);
     if (limited) return { status: "limited", message: limited };
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
     if (!error) return { status: "ok" };
-    if (error.code !== "mfa_verification_failed") logAuthError(action, error);
+    if (error.code !== "mfa_verification_failed") {
+      // The auth server was busy or unreachable: this says nothing about the code.
+      logAuthError(action, error);
+      unchecked = true;
+    }
   }
-  return { status: "wrong" };
+  return { status: unchecked ? "unavailable" : "wrong" };
 }
 
 /** The message for a failed check, or null when the code was accepted. */
 function codeCheckError(result: CodeCheck): string | null {
   if (result.status === "ok") return null;
   if (result.status === "limited") return result.message;
+  if (result.status === "unavailable") return CHECK_UNAVAILABLE;
   if (result.status === "none") return "No authenticator app is set up for this account.";
   return WRONG_CODE;
 }
@@ -306,10 +327,7 @@ export async function verifyMfaEnrolAction(
     factorId: parsed.data.factorId,
     code: parsed.data.code,
   });
-  if (error) {
-    if (error.code !== "mfa_verification_failed") logAuthError("mfaEnrolVerify", error);
-    return { error: "That code is not correct. Check your app and try again." };
-  }
+  if (error) return { error: enrolCodeError("mfaEnrolVerify", error) };
   redirect(safeNext(str(formData, "next"), "/onboarding"));
 }
 
@@ -421,10 +439,7 @@ export async function verifyAddAuthenticatorAction(
     factorId: pending.id,
     code: parsed.data.code,
   });
-  if (error) {
-    if (error.code !== "mfa_verification_failed") logAuthError("mfaAddVerify", error);
-    return { error: WRONG_CODE };
-  }
+  if (error) return { error: enrolCodeError("mfaAddVerify", error) };
   redirect(`${SECURITY_PAGE}?result=added`);
 }
 

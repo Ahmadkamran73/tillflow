@@ -180,6 +180,19 @@ export async function deviceRefundMeta(tokenHash: string): Promise<unknown> {
   return row?.m ?? null;
 }
 
+/** The version of the shop's logo, or null without one (ops.device_logo_version). */
+export async function deviceLogoVersion(tokenHash: string): Promise<string | null> {
+  const [row] = await db()<{ v: string | null }[]>`
+    select ops.device_logo_version(${tokenHash}) as v`;
+  return row?.v ?? null;
+}
+
+/** The shop's logo (PNG bytes), or null without one (ops.device_logo). */
+export async function deviceLogo(tokenHash: string): Promise<Buffer | null> {
+  const [row] = await db()<{ b: Buffer | null }[]>`select ops.device_logo(${tokenHash}) as b`;
+  return row?.b ?? null;
+}
+
 /** The shop's service charge and this till's floor plan (ops.device_restaurant_meta). */
 export async function deviceRestaurantMeta(tokenHash: string): Promise<unknown> {
   const [row] = await db()<{ m: unknown }[]>`select ops.device_restaurant_meta(${tokenHash}) as m`;

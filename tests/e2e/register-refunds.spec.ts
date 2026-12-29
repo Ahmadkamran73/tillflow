@@ -145,6 +145,46 @@ test("a partial refund of a card sale: the original rate, the card back, the sal
   await expect(dialog(page).getByText("1 left")).toBeVisible();
 });
 
+test("the quantity to return can be typed, or taken all at once, never above what is left", async ({
+  page,
+}) => {
+  const orgId = await setup(page, "quantity");
+  await sellTea(page, 5);
+  await waitFor(orgId, "sales", 1);
+  await openRefund(page);
+  await pickRecent(page);
+  const quantity = dialog(page).getByLabel("Quantity of Tea bags to return, up to 5");
+  await expect(quantity).toHaveValue("0");
+  await dialog(page).getByLabel("Reason").selectOption("faulty");
+  for (const wrong of ["99", "1.5"]) {
+    await quantity.fill("1");
+    await expect(page.getByRole("button", { name: "Next: pay back" })).toBeEnabled();
+    await quantity.fill(wrong);
+    await expect(quantity).toHaveValue(wrong); // kept and marked wrong, never guessed at
+    await expect(dialog(page).getByText("Enter a whole number from 0 to 5.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next: pay back" })).toBeDisabled();
+  }
+  await quantity.fill("");
+  await expect(quantity).toHaveValue("0");
+  await page.getByRole("button", { name: "All 5: return every Tea bags" }).click();
+  await expect(quantity).toHaveValue("5");
+  await quantity.fill("3");
+  await expect(dialog(page).getByText("To give back: €37.02")).toBeVisible();
+  await page.getByRole("button", { name: "Next: pay back" }).click();
+  await page.getByRole("button", { name: "Complete refund" }).click();
+  // Above the 20.00 limit, but the owner is serving: no manager PIN is asked for.
+  await expect(dialog(page).getByText("Give back €37.02")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the till" }).click();
+  await waitFor(orgId, "refunds", 1);
+  const [line] = await sql`select rl.qty from refund_lines rl join refunds r on r.id = rl.refund_id
+                            where r.org_id = ${orgId}`;
+  expect(line!.qty).toBe(3);
+
+  await openRefund(page);
+  await pickRecent(page);
+  await expect(dialog(page).getByText("2 left")).toBeVisible();
+});
+
 test("a void reverses the whole sale on the same day", async ({ page }) => {
   const orgId = await setup(page, "void");
   await sellTea(page, 1);
@@ -366,7 +406,9 @@ test("cancelling an exchange leaves nothing behind (the refund is only saved wit
 
   // The customer changes their mind at the payment screen.
   await dialog(page).getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByText(/Nothing is recorded until the sale is complete/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Nothing is recorded until the sale is complete/).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Cancel exchange" }).click();
   await expect(page.getByText(/Exchange cancelled/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel exchange" })).toHaveCount(0);
