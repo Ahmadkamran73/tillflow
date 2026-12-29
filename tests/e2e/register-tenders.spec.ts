@@ -118,6 +118,99 @@ test("split card + cash: rounding only on the cash share, change only from cash"
   expect(rows[0]).toMatchObject({ amount_due_cents: 1235, cash_rounding_cents: 1 });
 });
 
+test("one sale split over debit card, credit card, cheque and cash; the cheque sale is refunded by cheque", async ({
+  page,
+}) => {
+  const orgId = await setup(page, "cheque");
+  await startPayment(page);
+  for (const [name, amount] of [
+    ["Debit card", "3"],
+    ["Credit card", "2"],
+  ] as const) {
+    await choose(page, name);
+    await page.getByLabel("Card amount").fill(amount);
+    await page.getByRole("button", { name: "Approved on terminal" }).click();
+  }
+  await choose(page, "Cheque");
+  await expect(page.getByLabel("Cheque amount")).toHaveValue("7.34");
+  await expect(page.getByLabel(/^Tip/)).toHaveCount(0);
+  await page.getByLabel("Cheque amount").fill("4");
+  await page.getByLabel(/^Cheque number/).fill("000123");
+  await page.getByRole("button", { name: "Take cheque" }).click();
+  await choose(page, "Cash");
+  await page.getByRole("button", { name: /^Exact/ }).click(); // 3.34 rounds to 3.35
+  await expect(page.getByRole("heading", { name: "Sale complete" })).toBeVisible();
+  await waitForSales(orgId, 1);
+  const rows = await payments(orgId);
+  expect(rows.map((r) => [r.label, r.amount_cents, r.provider_ref]).sort()).toEqual([
+    ["Cash", 335, null],
+    ["Cheque", 400, "000123"],
+    ["Credit card", 200, null],
+    ["Debit card", 300, null],
+  ]);
+  await page.getByRole("button", { name: "New sale" }).click();
+
+  // The whole sale comes back: each card and the cheque gets its own amount, the rest is cash.
+  await page.getByRole("button", { name: "Refund", exact: true }).click();
+  await dialog(page)
+    .getByRole("button", { name: /Till 1 · 000001/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Return one more Tea bags" }).click();
+  await dialog(page).getByLabel("Reason").selectOption("faulty");
+  await page.getByRole("button", { name: "Next: pay back" }).click();
+  await expect(dialog(page).getByLabel("Debit card amount")).toHaveValue("3.00");
+  await expect(dialog(page).getByLabel("Credit card amount")).toHaveValue("2.00");
+  await expect(dialog(page).getByLabel("Cheque amount")).toHaveValue("4.00");
+  await page.getByRole("button", { name: "Complete refund" }).click();
+  await expect(dialog(page).getByText("Give back €12.35")).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (
+          await sql`select label, amount_cents from refund_payments where org_id = ${orgId} order by label`
+        ).map((r) => [r.label, r.amount_cents]),
+      { timeout: 60_000 },
+    )
+    .toEqual([
+      ["Cash", 335],
+      ["Cheque", 400],
+      ["Credit card", 200],
+      ["Debit card", 300],
+    ]);
+  await page.getByRole("button", { name: "Back to the till" }).click();
+
+  await startPayment(page);
+  await choose(page, "Cheque");
+  await page.getByRole("button", { name: "Take cheque" }).click();
+  await page.getByRole("button", { name: "Complete sale" }).click();
+  await expect(page.getByRole("heading", { name: "Sale complete" })).toBeVisible();
+  await page.getByRole("button", { name: "New sale" }).click();
+  await waitForSales(orgId, 2);
+
+  await page.getByRole("button", { name: "Refund", exact: true }).click();
+  await dialog(page)
+    .getByRole("button", { name: /Till 1 · 000002/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Return one more Tea bags" }).click();
+  await dialog(page).getByLabel("Reason").selectOption("faulty");
+  await page.getByRole("button", { name: "Next: pay back" }).click();
+  await expect(dialog(page).getByLabel("Cheque amount")).toHaveValue("12.34");
+  await expect(dialog(page).getByLabel("Card amount")).toHaveCount(0);
+  await page.getByRole("button", { name: "Complete refund" }).click();
+  await expect(dialog(page).getByText("Give back €12.34")).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (
+          await sql`select method, label, amount_cents from refund_payments where org_id = ${orgId} order by amount_cents desc`
+        )[0],
+      { timeout: 60_000 },
+    )
+    .toEqual({ method: "cheque", label: "Cheque", amount_cents: 1234 });
+});
+
 test("card above what is left is refused (no change from card)", async ({ page }) => {
   const orgId = await setup(page, "cardover");
   await startPayment(page);
@@ -135,7 +228,9 @@ test("card above what is left is refused (no change from card)", async ({ page }
 
   await waitForSales(orgId, 1);
   const rows = await payments(orgId);
-  expect(rows.map((r) => [r.method, r.amount_cents]).sort((x, y) => Number(x[1]) - Number(y[1]))).toEqual([
+  expect(
+    rows.map((r) => [r.method, r.amount_cents]).sort((x, y) => Number(x[1]) - Number(y[1])),
+  ).toEqual([
     ["card", 400],
     ["card", 834],
   ]);

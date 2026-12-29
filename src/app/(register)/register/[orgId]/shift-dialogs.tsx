@@ -238,6 +238,9 @@ function Figures({ s }: { s: ShiftSummary }) {
     [`${t("shift.sales")} (${s.saleCount})`, formatCents(s.salesCents)],
     [t("shift.cashSales"), formatCents(s.cashSalesCents)],
     [t("shift.cardSales"), formatCents(s.cardSalesCents)],
+    ...(s.chequeSalesCents
+      ? [[t("shift.chequeSales"), formatCents(s.chequeSalesCents)] as [string, string]]
+      : []),
     [t("shift.tips"), formatCents(s.tipsCents)],
     [`${t("shift.refunds")} (${s.refundCount})`, formatCents(s.refundCents)],
     [t("shift.floatLabel"), formatCents(s.floatCents)],

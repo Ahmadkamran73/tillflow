@@ -9,14 +9,20 @@ const typesOf = (ctx: Ctx, loc: string) =>
   ctx.sql`select id, method, label, archived_at from tender_types where location_id = ${loc} order by sort`;
 
 describe("tender_types", () => {
-  it("every location is seeded with Cash and Card only (vouchers are gone)", () =>
+  it("every location is seeded with Cash, Card, Credit card, Debit card and Cheque (vouchers are gone)", () =>
     inWorld(async (ctx) => {
       const rows = await typesOf(ctx, ctx.world.a.locationId);
-      expect(rows.map((r) => r.method)).toEqual(["cash", "card"]);
+      expect(rows.map((r) => [r.method, r.label])).toEqual([
+        ["cash", "Cash"],
+        ["card", "Card"],
+        ["card", "Credit card"],
+        ["card", "Debit card"],
+        ["cheque", "Cheque"],
+      ]);
       // A location added later is seeded too.
       const loc = randomUUID();
       await ctx.sql`insert into locations (id, org_id, name) values (${loc}, ${ctx.world.a.orgId}, 'Second')`;
-      expect((await typesOf(ctx, loc)).length).toBe(2);
+      expect((await typesOf(ctx, loc)).length).toBe(5);
       // a voucher type can no longer be made
       await ctx.denied(
         () =>
@@ -31,7 +37,7 @@ describe("tender_types", () => {
       const { a, b } = ctx.world;
       for (const who of [a.owner, a.manager, a.cashier]) {
         const own = await ctx.as(who, () => typesOf(ctx, a.locationId));
-        expect(own.length).toBe(2);
+        expect(own.length).toBe(5);
         expect(await ctx.as(who, () => typesOf(ctx, b.locationId))).toHaveLength(0);
       }
       await ctx.denied(() => ctx.as(null, () => typesOf(ctx, a.locationId)));

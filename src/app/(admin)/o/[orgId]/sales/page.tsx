@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -14,7 +16,7 @@ import {
 import { createSupabaseServerClient, requireRole } from "@/lib/auth";
 import { getLocation } from "@/lib/catalog";
 import { t } from "@/lib/i18n";
-import { startOfLocalDay } from "@/lib/local-day";
+import { localDayBounds, startOfLocalDay } from "@/lib/local-day";
 import { getSalesToReview } from "@/lib/sync/attention";
 import { formatCents } from "@/lib/money";
 import { receiptNo } from "@/lib/register/sale";
@@ -22,22 +24,34 @@ import { receiptNo } from "@/lib/register/sale";
 export const metadata: Metadata = { title: `${t("sales.title")} · ${t("app.name")}` };
 
 /** The latest sales that have reached the server (reports come later), and a link to Needs attention. */
-export default async function SalesPage({ params }: { params: Promise<{ orgId: string }> }) {
+export default async function SalesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ orgId: string }>;
+  searchParams: Promise<{ day?: string | string[] }>;
+}) {
   const { orgId } = await params;
   await requireRole(["owner", "manager"], orgId);
   const location = await getLocation(orgId);
   if (!location) notFound();
+  const chosen = z.iso.date().safeParse((await searchParams).day);
+  const day = chosen.success ? chosen.data : null;
+  const bounds = day ? localDayBounds(day, location.timezone) : null;
+  const listSize = day ? 500 : 50;
 
   const supabase = await createSupabaseServerClient();
+  let salesQuery = supabase
+    .from("sales")
+    .select("id, register_id, receipt_seq, completed_at, vat_cents, amount_due_cents, review_flags")
+    .eq("org_id", orgId);
+  if (bounds) {
+    salesQuery = salesQuery
+      .gte("completed_at", bounds.from.toISOString())
+      .lt("completed_at", bounds.to.toISOString());
+  }
   const [sales, registers, attention, toReview] = await Promise.all([
-    supabase
-      .from("sales")
-      .select(
-        "id, register_id, receipt_seq, completed_at, vat_cents, amount_due_cents, review_flags",
-      )
-      .eq("org_id", orgId)
-      .order("completed_at", { ascending: false })
-      .limit(50),
+    salesQuery.order("completed_at", { ascending: false }).limit(listSize),
     supabase.from("registers").select("id, name").eq("org_id", orgId),
     supabase
       .from("sync_rejections")
@@ -325,7 +339,37 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
           </div>
         )}
       </section>
-      {(sales.data ?? []).length === 0 ? (
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          {t("sales.day")}
+          <input
+            type="date"
+            name="day"
+            required
+            defaultValue={day ?? ""}
+            className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-12 rounded-lg border px-2.5 text-base outline-none focus-visible:ring-3"
+          />
+        </label>
+        <Button type="submit" size="touch" variant="outline">
+          {t("sales.dayShow")}
+        </Button>
+        {day && (
+          <Link href={`/o/${orgId}/sales`} className="inline-flex min-h-12 items-center underline">
+            {t("sales.dayClear")}
+          </Link>
+        )}
+      </form>
+      <p className="text-muted-foreground text-sm">
+        {day
+          ? t((sales.data ?? []).length === listSize ? "sales.dayCapped" : "sales.dayNote", {
+              count: (sales.data ?? []).length,
+              day: day.split("-").reverse().join("/"),
+            })
+          : t("sales.latestNote")}
+      </p>
+      {day && (sales.data ?? []).length === 0 ? (
+        <p>{t("sales.dayNone")}</p>
+      ) : (sales.data ?? []).length === 0 ? (
         <div className="surface-panel p-8 text-center">
           <h2 className="font-display text-heading font-semibold">{t("sales.empty")}</h2>
           <p className="text-muted-foreground mt-1 text-sm">{t("sales.emptyBody")}</p>
@@ -356,10 +400,15 @@ export default async function SalesPage({ params }: { params: Promise<{ orgId: s
               {(sales.data ?? []).map((s) => (
                 <TableRow key={s.id}>
                   <TableCell className="font-mono">
-                    {receiptNo(
-                      tills.get(s.register_id as string) ?? "Till",
-                      s.receipt_seq as number,
-                    )}
+                    <Link
+                      href={`/o/${orgId}/sales/${s.id}`}
+                      className="inline-flex min-h-12 items-center underline"
+                    >
+                      {receiptNo(
+                        tills.get(s.register_id as string) ?? "Till",
+                        s.receipt_seq as number,
+                      )}
+                    </Link>
                   </TableCell>
                   <TableCell>{time.format(new Date(s.completed_at as string))}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">

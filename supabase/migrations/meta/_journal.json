@@ -246,6 +246,20 @@
       "when": 1796469521056,
       "tag": "0063_platform_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798534144426,
+      "tag": "0066_cheque_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798540632930,
+      "tag": "0068_organisation_logos",
+      "breakpoints": true
     }
   ]
 }

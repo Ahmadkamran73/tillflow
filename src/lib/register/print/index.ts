@@ -2,6 +2,7 @@ import type { RegisterDb } from "../db";
 import type { Station } from "../ticket";
 import { bridgePrint } from "./bridge";
 import { encodeEscpos } from "./escpos";
+import { logoBytes } from "./logo";
 import { usbPrint } from "./usb";
 
 export type PrinterSettings = {
@@ -41,19 +42,23 @@ export const saveStations = (db: RegisterDb, value: StationSetup) =>
  * Sends the receipt to the configured printer. "browser" (and any failure, reported by the
  * caller via the returned value) means the caller should open the browser print window.
  * `kick` opens the cash drawer (cash sales only); the browser cannot do that.
+ * `logo` (a data URL) prints above the text: for receipts, not for tickets or reports.
  */
 export async function printLines(
   p: PrinterSettings,
   lines: readonly string[],
   kick: boolean,
+  logo?: string,
 ): Promise<"printed" | "browser" | "failed"> {
   try {
+    const bytes = async () =>
+      encodeEscpos(lines, { kick, logo: logo ? await logoBytes(logo, p.cols) : null });
     if (p.type === "usb" && p.usb) {
-      await usbPrint(p.usb, encodeEscpos(lines, { kick }));
+      await usbPrint(p.usb, await bytes());
       return "printed";
     }
     if (p.type === "network" && p.bridgeUrl && p.host) {
-      await bridgePrint(p.bridgeUrl, p.host, encodeEscpos(lines, { kick }));
+      await bridgePrint(p.bridgeUrl, p.host, await bytes());
       return "printed";
     }
     return p.type === "browser" ? "browser" : "failed";

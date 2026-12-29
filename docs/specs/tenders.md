@@ -34,6 +34,11 @@ Tillflow only records the tender. No card data ever reaches Tillflow.
   **Rejected if, with spaces, dashes and slashes removed, it holds 13 or more digits in a row**
   (a card number has 13-19 digits). It is enforced on
   the till (`tenderReference`), on the server (Zod), and in the database (`payments_provider_ref`).
+- **Cheque, credit card, debit card** (2026-12-29). Every location also gets Credit card and Debit card
+  (two more `card` types, so the reports can tell them apart) and Cheque (method `cheque`). A manager
+  can archive any of them. A cheque settles exactly its amount, gives no change, takes no tip, may carry
+  a cheque number as its reference and is never part of the drawer's expected cash. Tillflow only
+  records it: nothing checks that a cheque clears.
 - **Tips.** Only on card tenders, only in business types whose preset has `register.tips` (café,
   restaurant). Entered by the cashier, stored in `payments.tip_cents`, between 0 and the card
   amount. A tip is never part of the sale total, VAT or `amountDue`.

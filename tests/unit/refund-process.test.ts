@@ -75,7 +75,7 @@ function detail(
       { method: "card", type_id: CARD_TYPE, label: "Card", amount: 400, tip: 50 },
       { method: "cash", type_id: CASH_TYPE, label: "Cash", amount: 300, tip: 0 },
     ],
-    refunded: { cash: 0, card: 0, value: 0, cash_refunds: 0 },
+    refunded: { cash: 0, card: 0, cheque: 0, value: 0, cash_refunds: 0 },
   };
 }
 
@@ -245,7 +245,7 @@ describe("processRefunds", () => {
 
   it("counts refunds already made when it works out what each method can still give back", async () => {
     const after = detail();
-    after.refunded = { cash: 0, card: 350, value: 350, cash_refunds: 0 };
+    after.refunded = { cash: 0, card: 350, cheque: 0, value: 350, cash_refunds: 0 };
     after.lines[0]!.refunded_qty = 1;
     // the second unit: 50c is left on the card, the rest must be cash
     const wrong = await run(

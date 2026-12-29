@@ -13,6 +13,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ orgId
   const { role, user } = await requireRole(["owner", "manager"], orgId);
 
   const links: { href: string; label: MessageKey }[] = [
+    { href: "logo", label: "logo.title" },
     { href: "tills", label: "tills.title" },
     { href: "tenders", label: "tenders.title" },
     { href: "pin", label: "pin.title" },

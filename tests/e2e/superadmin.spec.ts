@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { config } from "dotenv";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { openDashboard, signUpAndEnrol, uniqueEmail } from "./helpers";
+import { openDashboard, signUpAndEnrol, superadminEmail, uniqueEmail } from "./helpers";
 
-// Needs the local Supabase stack and .env.local. playwright.config.ts allowlists 203.0.113.10 for
-// /superadmin; the tests present an address with the X-Real-IP header, the way the host's proxy does.
+// Needs the local Supabase stack and .env.local. playwright.config.ts lists the logins that may open
+// /superadmin (SUPERADMIN_EMAILS); the app must be started by this run to have that list.
 
 config({ path: ".env.local", quiet: true });
 const sql = postgres(process.env.DIRECT_URL ?? "", { max: 2, onnotice: () => {} });
@@ -13,9 +13,6 @@ test.afterAll(() => sql.end());
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1024, height: 768 } });
 test.setTimeout(240_000);
-
-const ALLOWED = "203.0.113.10";
-const OTHER = "198.51.100.7";
 
 const PATHS = (orgId: string) => [
   "/superadmin",
@@ -29,12 +26,11 @@ const PATHS = (orgId: string) => [
   `/superadmin/orgs/${orgId}/view/shifts`,
 ];
 
-test("a normal business owner (two-step, on the allowlisted address) gets 404 from every /superadmin page and action", async ({
+test("a normal business owner (two-step) gets 404 from every /superadmin page and action", async ({
   page,
 }) => {
   await signUpAndEnrol(page, uniqueEmail("sa-normal"), "E2E superadmin normal");
   const orgId = await openDashboard(page);
-  await page.setExtraHTTPHeaders({ "x-real-ip": ALLOWED });
 
   for (const path of PATHS(orgId)) {
     const res = await page.goto(path);
@@ -57,30 +53,35 @@ test("a normal business owner (two-step, on the allowlisted address) gets 404 fr
   expect(row!.n).toBe(0);
 });
 
-test("the superadmin is locked out from any other address, and from /superadmin entirely when the allowlist does not match", async ({
-  page,
+test("both locks are needed: a platform admin not on the email list, and a listed login that is not a platform admin, get 404", async ({
+  browser,
 }) => {
-  const email = uniqueEmail("sa-ip");
-  await signUpAndEnrol(page, email, "E2E superadmin ip");
-  const orgId = await openDashboard(page);
-  const [user] = await sql`select id from auth.users where email = ${email}`;
-  await sql`insert into platform_admins (user_id) values (${user!.id})`;
-
-  for (const ip of [OTHER, "", "203.0.113.11"]) {
-    await page.setExtraHTTPHeaders(ip ? { "x-real-ip": ip } : {});
-    for (const path of PATHS(orgId)) {
-      expect((await page.goto(path))?.status(), `${path} from ${ip || "no address"}`).toBe(404);
+  for (const [email, admin] of [
+    [uniqueEmail("sa-unlisted"), true],
+    [superadminEmail("norow"), false],
+  ] as const) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    // Signed out: the login page, which leads back here after signing in.
+    await page.goto("/superadmin");
+    await expect(page).toHaveURL(/\/login\?next=%2Fsuperadmin$/);
+    await signUpAndEnrol(page, email, "E2E superadmin lock");
+    const orgId = await openDashboard(page);
+    if (admin) {
+      const [user] = await sql`select id from auth.users where email = ${email}`;
+      await sql`insert into platform_admins (user_id) values (${user!.id})`;
     }
+    for (const path of PATHS(orgId)) {
+      expect((await page.goto(path))?.status(), `${path} as ${email}`).toBe(404);
+    }
+    await context.close();
   }
-  // A spoofed first X-Forwarded-For entry does not help: the last entry is the real caller.
-  await page.setExtraHTTPHeaders({ "x-forwarded-for": `${ALLOWED}, ${OTHER}` });
-  expect((await page.goto("/superadmin"))?.status()).toBe(404);
 });
 
 test("the superadmin sees businesses, usage and read-only views, and extend/pause/unpause are audited", async ({
   page,
 }) => {
-  const email = uniqueEmail("sa-admin");
+  const email = superadminEmail("admin");
   const bizName = `E2E Zebra ${Date.now()}`;
   await signUpAndEnrol(page, email, bizName);
   const orgId = await openDashboard(page);
@@ -88,7 +89,6 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
             values (${randomUUID()}, ${orgId}, 'trial', 4900) on conflict (org_id) do nothing`;
   const [user] = await sql`select id from auth.users where email = ${email}`;
   await sql`insert into platform_admins (user_id) values (${user!.id})`;
-  await page.setExtraHTTPHeaders({ "x-real-ip": ALLOWED });
 
   // Business list.
   await page.goto(`/superadmin?q=${encodeURIComponent(bizName)}`);
@@ -193,7 +193,7 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
 test("End trial now issues the first invoice today and the business stays on trial until it is paid", async ({
   page,
 }) => {
-  const email = uniqueEmail("sa-endtrial");
+  const email = superadminEmail("endtrial");
   const bizName = `E2E Yak ${Date.now()}`;
   await signUpAndEnrol(page, email, bizName);
   const orgId = await openDashboard(page);
@@ -202,7 +202,6 @@ test("End trial now issues the first invoice today and the business stays on tri
   await sql`update platform_settings set price_cents = 4900 where id = 1`;
   const [user] = await sql`select id from auth.users where email = ${email}`;
   await sql`insert into platform_admins (user_id) values (${user!.id})`;
-  await page.setExtraHTTPHeaders({ "x-real-ip": ALLOWED });
 
   await page.goto(`/superadmin/orgs/${orgId}`);
   await page.getByText("End trial now", { exact: true }).click();

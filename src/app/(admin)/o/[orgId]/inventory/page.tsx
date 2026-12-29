@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangleIcon } from "lucide-react";
+import { InstantSearch } from "@/components/back-office/instant-search";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -81,7 +82,11 @@ export default async function InventoryPage({
         ) : null}
       </div>
 
-      <form method="get" role="search" className="flex flex-wrap items-end gap-3">
+      <InstantSearch
+        path={`/o/${orgId}/inventory`}
+        summary={t("catalog.resultCount", { n: total })}
+        className="flex flex-wrap items-end gap-3"
+      >
         <input type="hidden" name="filter" value={filter === "all" ? "" : filter} />
         <div className="flex min-w-60 flex-1 flex-col gap-1.5">
           <label htmlFor="q" className="text-sm font-medium">
@@ -100,7 +105,7 @@ export default async function InventoryPage({
         <Button type="submit" variant="outline" className="h-12 px-5">
           {t("inventory.searchButton")}
         </Button>
-      </form>
+      </InstantSearch>
 
       <nav aria-label={t("inventory.filter.label")} className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (

@@ -64,7 +64,9 @@ test("an owner who logs in again must pass the authenticator challenge", async (
 
   // Password alone is not enough for an owner.
   await expect(page).toHaveURL(/\/mfa/);
-  await page.getByLabel("6-digit code").fill(totp(secret));
+  // Typed the way the app shows it, with the space in the middle.
+  const shown = totp(secret).replace(/^(...)/, "$1 ");
+  await page.getByLabel("6-digit code").pressSequentially(shown);
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/o\/[0-9a-f-]{36}\/dashboard$/);
 });
@@ -92,6 +94,11 @@ test("an owner can add a backup authenticator, log in with it, and remove the fi
     .getByLabel("Code from your current authenticator app")
     .fill(totp(secret, Date.now() + 30_000));
   await add.getByRole("button", { name: "Add authenticator" }).click();
+  // The QR code is a real, loaded picture (not blocked by the content security policy).
+  const qr = add.getByRole("img");
+  await expect
+    .poll(() => qr.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   const backup = (await page.getByTestId("mfa-add-secret").textContent())!.replace(/\s/g, "");
   await add.getByLabel("6-digit code").fill(totp(backup));
   await add.getByRole("button", { name: "Add this authenticator" }).click();
@@ -158,6 +165,27 @@ test("password reset by email lets the owner log in with the new password", asyn
   await page.getByLabel("Password").fill(next);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/mfa/);
+});
+
+test("a password can be shown and hidden, and is hidden again after an attempt", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  const box = page.getByLabel("Password");
+  await box.fill("Typed-pass-1");
+  await expect(box).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(box).toHaveAttribute("type", "text");
+  await expect(box).toHaveValue("Typed-pass-1");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(box).toHaveAttribute("type", "password");
+
+  await page.getByRole("button", { name: "Show password" }).click();
+  await page.getByLabel("Email").fill(uniqueEmail("show"));
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("alert").first()).toHaveText("Incorrect email or password.");
+  await expect(box).toHaveAttribute("type", "password");
 });
 
 test("a wrong password gets a generic error", async ({ page }) => {

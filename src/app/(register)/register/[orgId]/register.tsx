@@ -121,7 +121,7 @@ import {
 import { useCatalog, useCatalogRefresh } from "@/lib/register/use-catalog";
 import { useSync } from "@/lib/sync/use-sync";
 import { useScanner } from "@/lib/register/use-scanner";
-import { PrintArea } from "@/components/register/print-area";
+import { PrintArea, type PrintJob } from "@/components/register/print-area";
 import { emailReceipt } from "./actions";
 import {
   AgeCheck,
@@ -254,7 +254,7 @@ export function Register({ orgId }: { orgId: string }) {
   // Print results shown inside the open dialog (the cart pane's status is behind its scrim).
   const [dialogStatus, setDialogStatus] = useState({ text: "", n: 0 });
   const [stationSetup, setStationSetup] = useState<StationSetup>(noStations);
-  const [printJob, setPrintJob] = useState<{ n: number; lines: string[] } | null>(null);
+  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
   // Who is serving. Memory only: a reload locks the till.
   const [cashier, setCashier] = useState<Cashier | null>(null);
   // The shift open on this till: `null` while it is being read from IndexedDB, `undefined` when none
@@ -643,9 +643,14 @@ export function Register({ orgId }: { orgId: string }) {
       printer.cols,
       receiptLabels(),
     );
-    const result = await printLines(printer, lines, opts.kick ?? false);
+    const result = await printLines(printer, lines, opts.kick ?? false, data?.logo);
     if (result === "printed") return t("register.printed");
-    setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
+    // The browser prints the formatted document; a gift receipt has no amounts and stays text.
+    setPrintJob((j) => ({
+      n: (j?.n ?? 0) + 1,
+      lines,
+      ...(opts.gift ? {} : { receipt }),
+    }));
     return result === "failed" ? t("register.printFallback") : t("register.printed");
   }
 
@@ -796,7 +801,7 @@ export function Register({ orgId }: { orgId: string }) {
       header: data.org,
     });
     const lines = refundReceiptText(receipt, printer.cols);
-    const result = await printLines(printer, lines, kick);
+    const result = await printLines(printer, lines, kick, data.logo);
     if (result === "printed") return t("refund.printed");
     setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
     return result === "failed" ? t("register.printFallback") : t("refund.printed");
@@ -1664,7 +1669,9 @@ export function Register({ orgId }: { orgId: string }) {
             }}
             onTest={async (p) => {
               const lines = ["Tillflow", "Test print", "EUR \u20ac"];
-              if ((await printLines(p, lines, false)) === "printed")
+              // The receipt printer's test shows the logo as receipts will; a station's does not.
+              const logo = dialog.station ? undefined : data?.logo;
+              if ((await printLines(p, lines, false, logo)) === "printed")
                 announce(t("register.printed"));
               else {
                 setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
@@ -2537,7 +2544,7 @@ export function Register({ orgId }: { orgId: string }) {
       {shift === undefined && dialog === null && !!till && (
         <OpenShiftDialog onOpen={(f) => void openShiftNow(f)} onLock={() => setCashier(null)} />
       )}
-      <PrintArea job={printJob} cols={printer.cols} />
+      <PrintArea job={printJob} cols={printer.cols} logo={data?.logo} />
     </IdleWarningContext.Provider>
   );
 }

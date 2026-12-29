@@ -4,7 +4,7 @@ For the Tillflow owner only. Lists businesses, shows usage, extends trials, paus
 
 ## Who can get in (all locks must pass; anything else is a plain 404)
 
-1. **IP allowlist** `SUPERADMIN_IP_ALLOWLIST` (comma list of IPv4/IPv6 addresses or IPv4 CIDR; `/0` is refused). Checked in `src/proxy.ts` before any session work and again in `requireSuperadmin`. **Unset or empty = nobody gets in.** Caller IP = `X-Real-IP`, else the last `X-Forwarded-For` entry (the first is client-controlled). Code: `src/lib/superadmin/ip.ts`.
+1. **Email allowlist** `SUPERADMIN_EMAILS` (comma list of whole addresses; no wildcards or domains), compared with the login's confirmed email from the auth server in `requireSuperadmin`. **Unset or empty = nobody gets in.** Code: `src/lib/superadmin/emails.ts`. It replaced the IP allowlist (`SUPERADMIN_IP_ALLOWLIST`) on 2026-12-29 by owner decision: the console can be opened from any network. A signed-out visitor is sent to the login page.
 2. **A `platform_admins` row** (inserted by hand in SQL per environment; no UI adds admins) and **a two-step (aal2) session** (`app.is_platform_admin()`). A user without a factor, or one-step, never sees the console; a one-step user with a factor is sent to `/mfa` like any other page.
 3. **Every database function checks `app.is_platform_admin()` again** (`0057`), so a stolen page path or a direct API call from a business account gets `42501`.
 
@@ -23,11 +23,10 @@ Every change and every per-business read writes an `audit_log` row against that 
 
 ## Decisions and limits
 
-- The IP is only as trustworthy as the host's proxy: Hostinger sets `X-Real-IP` (support confirmed 2026-10-02). If a request could reach the app without that proxy, a client could send its own `X-Real-IP`; the admin and aal2 locks still hold. Verify on staging.
-- Keep the allowlist current: a changed home IP locks you out (intended). Change the env var and redeploy.
+- Changing the list means changing the env var and redeploying. A new superadmin needs the email there AND a `platform_admins` row.
 - Pause here is the same state as the dunning pause; paused months are not billed (`resumed_on` rule from billing).
 - Extending a trial moves `organisations.trial_ends_at`, which the `billing-invoices` job reads, so the first invoice follows the new date.
 
 ## Tests
 
-`tests/unit/superadmin-ip.test.ts`, `tests/rls/superadmin.test.ts` (every function refused for owner, manager, cashier, other shop, aal1 admin, anon; audit rows; allow-listed output keys; bounds), `tests/e2e/superadmin.spec.ts` (normal owner gets 404 everywhere incl. a forged action POST; admin from another or no address gets 404; admin flow and read-only views have no forms), `tests/e2e/billing.spec.ts` (moved paths).
+`tests/unit/superadmin-emails.test.ts`, `tests/rls/superadmin.test.ts` (every function refused for owner, manager, cashier, other shop, aal1 admin, anon; audit rows; allow-listed output keys; bounds), `tests/e2e/superadmin.spec.ts` (normal owner gets 404 everywhere incl. a forged action POST; an unlisted admin and a listed non-admin get 404; admin flow and read-only views have no forms), `tests/e2e/billing.spec.ts` (moved paths).

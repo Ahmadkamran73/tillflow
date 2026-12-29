@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { FormState } from "@/lib/auth/schemas";
+import { PasswordInput } from "./password-input";
 
 export type AuthField = {
   name: string;
@@ -107,27 +108,33 @@ export function AuthForm({
       {fields.map((f) => {
         const errors = state.fieldErrors?.[f.name];
         const id = `field-${idPrefix}${f.name}`;
+        const shared = {
+          id,
+          name: f.name,
+          autoComplete: f.autoComplete,
+          maxLength: f.maxLength,
+          required: true,
+          "aria-invalid": errors ? true : undefined,
+          "aria-describedby":
+            [f.hint ? `${id}-hint` : "", errors ? `${id}-error` : ""].filter(Boolean).join(" ") ||
+            undefined,
+        };
         return (
           <Field key={f.name}>
             <FieldLabel htmlFor={id}>{f.label}</FieldLabel>
-            <Input
-              id={id}
-              name={f.name}
-              type={f.type ?? "text"}
-              autoComplete={f.autoComplete}
-              inputMode={f.inputMode}
-              maxLength={f.maxLength}
-              required
-              className="h-12"
-              aria-invalid={errors ? true : undefined}
-              aria-describedby={
-                [f.hint ? `${id}-hint` : "", errors ? `${id}-error` : ""]
-                  .filter(Boolean)
-                  .join(" ") || undefined
-              }
-              key={saved.attempt}
-              defaultValue={saved.values[f.name] ?? f.defaultValue ?? ""}
-            />
+            {/* The key remounts the box after each attempt, so a shown password is hidden again. */}
+            {f.type === "password" ? (
+              <PasswordInput key={saved.attempt} label={f.label} {...shared} />
+            ) : (
+              <Input
+                key={saved.attempt}
+                {...shared}
+                type={f.type ?? "text"}
+                inputMode={f.inputMode}
+                className="h-12"
+                defaultValue={saved.values[f.name] ?? f.defaultValue ?? ""}
+              />
+            )}
             {f.hint ? (
               <p id={`${id}-hint`} className="text-muted-foreground text-sm">
                 {f.hint}

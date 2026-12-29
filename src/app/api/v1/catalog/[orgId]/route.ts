@@ -24,5 +24,10 @@ export async function GET(
   if (!parsed.success) return Response.json({ error: "bad since" }, { status: 400 });
   const feed = await getCatalogFeed(device.tokenHash, parsed.data);
   if (!feed) return Response.json({ error: "not found" }, { status: 404 });
+  // A till page left open since before cheques were added would refuse the whole feed (new prices
+  // included) over a payment method it does not know, so only a page that asks for cheques gets them.
+  if (request.nextUrl.searchParams.get("cheque") !== "1") {
+    feed.tenderTypes = feed.tenderTypes.filter((x) => x.method !== "cheque");
+  }
   return Response.json(feed, { headers: { "Cache-Control": "no-store" } });
 }

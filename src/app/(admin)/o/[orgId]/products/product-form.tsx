@@ -189,6 +189,12 @@ export function ProductForm({
       action={formAction}
       noValidate
       aria-busy={pending}
+      onKeyDown={(e) => {
+        // A scanner types the barcode and presses Enter, which must not submit a half-filled form.
+        if (e.key === "Enter" && /^v-\d+-barcode$/.test((e.target as HTMLElement).id)) {
+          e.preventDefault();
+        }
+      }}
       className="flex max-w-4xl flex-col gap-8"
     >
       <input type="hidden" name="orgId" value={orgId} />

@@ -22,3 +22,11 @@ export function startOfLocalDay(instant: Date, timeZone: string): Date {
   const offset = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) - guess;
   return new Date(guess - offset);
 }
+
+/** The instants a shop-local calendar day ("YYYY-MM-DD") starts and ends; `to` is exclusive. */
+export function localDayBounds(day: string, timeZone: string): { from: Date; to: Date } {
+  // Noon UTC is inside the same local day for every European zone, on clock-change days too.
+  const noon = new Date(`${day}T12:00:00Z`);
+  const next = new Date(noon.getTime() + 24 * 3_600_000);
+  return { from: startOfLocalDay(noon, timeZone), to: startOfLocalDay(next, timeZone) };
+}

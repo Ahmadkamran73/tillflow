@@ -1,3 +1,4 @@
+import { InstantSearch } from "@/components/back-office/instant-search";
 import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -87,7 +88,11 @@ export default async function ProductsPage({
         />
       ) : null}
 
-      <form method="get" role="search" className="flex flex-wrap items-end gap-3">
+      <InstantSearch
+        path={`/o/${orgId}/products`}
+        summary={t("catalog.resultCount", { n: total })}
+        className="flex flex-wrap items-end gap-3"
+      >
         <div className="flex min-w-60 flex-1 flex-col gap-1.5">
           <label htmlFor="q" className="text-sm font-medium">
             {t("catalog.search")}
@@ -123,7 +128,7 @@ export default async function ProductsPage({
         <Button type="submit" variant="outline" className="h-12 px-5">
           {t("catalog.searchButton")}
         </Button>
-      </form>
+      </InstantSearch>
 
       {rows.length === 0 ? (
         <div className="surface-panel p-8 text-center">

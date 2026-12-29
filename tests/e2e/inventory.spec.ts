@@ -71,6 +71,15 @@ test("inventory: receive, damage, count, alert level, negative stock and valuati
   await page.getByRole("link", { name: "1 product(s) low or out of stock" }).click();
   await expect(page.getByRole("row", { name: /Milk/ })).toBeVisible();
 
+  // Search follows the typing and keeps the Low stock filter.
+  await page.goto(`/o/${orgId}/inventory?filter=low`);
+  await hydrated(page);
+  await page.getByRole("searchbox").fill("bread");
+  await expect(page).toHaveURL(/filter=low&q=bread$/);
+  await expect(page.getByRole("row", { name: /Milk/ })).toHaveCount(0);
+  await page.getByRole("searchbox").fill("mil");
+  await expect(page.getByRole("row", { name: /Milk/ })).toBeVisible();
+
   // Selling past zero is allowed: stock below zero is highlighted and left out of the value.
   await page.getByRole("row", { name: /Milk/ }).getByRole("link").click();
   await expect(page).toHaveURL(/\/inventory\/[0-9a-f-]{36}$/);

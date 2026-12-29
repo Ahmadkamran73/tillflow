@@ -1,5 +1,6 @@
 "use client";
 
+import { TOTP_INPUT_LENGTH } from "@/lib/auth/schemas";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AuthForm } from "@/app/(auth)/_components/auth-form";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export function AddAuthenticator() {
               label: t("security.codeLabel"),
               autoComplete: "one-time-code",
               inputMode: "numeric",
-              maxLength: 6,
+              maxLength: TOTP_INPUT_LENGTH,
             },
           ]}
         />
@@ -128,7 +129,7 @@ export function AddAuthenticator() {
           required
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={6}
+          maxLength={TOTP_INPUT_LENGTH}
           className="h-12"
           value={code}
           onChange={(e) => setCode(e.target.value)}
