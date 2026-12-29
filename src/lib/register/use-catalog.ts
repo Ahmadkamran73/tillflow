@@ -3,12 +3,14 @@
 import { liveQuery } from "dexie";
 import { useEffect, useRef, useState } from "react";
 import type { RateRow } from "@/lib/money";
-import { refreshCatalog, UnpairedError } from "./catalog-sync";
+import { refreshCatalog, UnpairedError, type StoredLogo } from "./catalog-sync";
 import type { RegisterDb, ParkedSale } from "./db";
 import type { Feed } from "./feed";
 
 export type CatalogData = {
   org: Feed["org"] | undefined;
+  /** The shop's logo as a data URL, printed on receipts. */
+  logo: string | undefined;
   registers: Feed["registers"];
   staff: Feed["staff"];
   tenderTypes: Feed["tenderTypes"];
@@ -51,6 +53,7 @@ export function useCatalog(db: RegisterDb | null): CatalogData | null {
         tenderTypes,
         registerId,
         floorPlan,
+        logo,
       ] = await Promise.all([
         db.meta.get("org"),
         db.meta.get("taxRates"),
@@ -66,9 +69,11 @@ export function useCatalog(db: RegisterDb | null): CatalogData | null {
         db.meta.get("tenderTypes"),
         db.meta.get("registerId"),
         db.meta.get("floorPlan"),
+        db.meta.get("logo"),
       ]);
       return {
         org: org?.value as Feed["org"] | undefined,
+        logo: (logo?.value as StoredLogo | undefined)?.url,
         registers: (registers?.value as Feed["registers"] | undefined) ?? [],
         staff: (staff?.value as Feed["staff"] | undefined) ?? [],
         tenderTypes: (tenderTypes?.value as Feed["tenderTypes"] | undefined) ?? [],

@@ -66,4 +66,29 @@ export async function refreshCatalog(db: RegisterDb, orgId: string): Promise<voi
       ]);
     },
   );
+  await refreshLogo(db, orgId, feed.org.logoVersion);
+}
+
+/** The shop's logo as this device holds it, to print receipts offline. */
+export type StoredLogo = { version: string; url: string };
+
+/** Downloads the logo only when it changed. A failure is tried again on the next refresh. */
+async function refreshLogo(db: RegisterDb, orgId: string, version: string | null) {
+  const held = (await db.meta.get("logo"))?.value as StoredLogo | undefined;
+  if (version === (held?.version ?? null)) return;
+  if (version === null) return db.meta.delete("logo");
+  const res = await fetch(`/api/v1/register/logo?orgId=${orgId}`, {
+    cache: "no-store",
+    credentials: "same-origin",
+  }).catch(() => null);
+  if (!res?.ok || res.headers.get("content-type") !== "image/png") return;
+  const blob = await res.blob().catch(() => null);
+  if (!blob) return;
+  const url = await new Promise<string | null>((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => done(null);
+    reader.readAsDataURL(blob);
+  });
+  if (url) await db.meta.put({ key: "logo", value: { version, url } satisfies StoredLogo });
 }

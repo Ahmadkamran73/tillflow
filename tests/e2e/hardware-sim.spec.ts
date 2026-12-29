@@ -78,12 +78,25 @@ function text(job: Buffer): string {
       else if (b === 0x1b && c === 0x40) i += 1;
       else if (b === 0x1b && c === 0x70) i += 4;
       else if (b === 0x1d && c === 0x56) i += 3;
+      // GS v 0: a picture, width in bytes and height in dots, then its data.
+      else if (b === 0x1d && c === 0x76) i += 7 + job.readUInt16LE(i + 4) * job.readUInt16LE(i + 6);
       else i += 2;
       continue;
     }
     s += b === 0x0a ? "\n" : b === 0xd5 ? "€" : b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : "";
   }
   return s;
+}
+
+/** The picture on a job (GS v 0): its size in dots and how much of it is black. */
+function picture(job: Buffer) {
+  const at = job.indexOf(Buffer.from([0x1d, 0x76, 0x30, 0x00]));
+  if (at < 0) return null;
+  const rowBytes = job.readUInt16LE(at + 4);
+  const height = job.readUInt16LE(at + 6);
+  const data = job.subarray(at + 8, at + 8 + rowBytes * height);
+  const dots = [...data].reduce((n, b) => n + b.toString(2).replaceAll("0", "").length, 0);
+  return { width: rowBytes * 8, height, black: dots / (rowBytes * 8 * height) };
 }
 
 /** The Code 128 payload printed on a receipt (GS k 73 n {B data). */
@@ -113,7 +126,28 @@ test("virtual scanner and network printer: scan, sell, print through the bridge,
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/products\?saved=1$/);
 
+  // The shop's logo: the left half black, the right half see-through.
+  const logo = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1200;
+    c.height = 400;
+    c.getContext("2d")!.fillRect(0, 0, 600, 400);
+    return c.toDataURL("image/png").split(",")[1]!;
+  });
+  await page.goto(`/o/${orgId}/settings/logo`);
+  await hydrated(page);
+  await page.getByLabel("Choose a picture").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(logo, "base64"),
+  });
+  await expect(page.getByText("New logo, not saved yet")).toBeVisible();
+  await page.getByRole("button", { name: "Save logo" }).click();
+  await expect(page.getByText("Logo saved.")).toBeVisible();
+
+  const downloaded = page.waitForResponse((r) => r.url().includes("/api/v1/register/logo"));
   await openTill(page, orgId);
+  await downloaded;
 
   // Set the till up for a network printer behind the bridge, then a test print.
   await page.getByRole("button", { name: /^Printer:/ }).click();
@@ -124,6 +158,7 @@ test("virtual scanner and network printer: scan, sell, print through the bridge,
   await expect.poll(() => jobs.length).toBe(1);
   expect(text(jobs[0]!)).toContain("Test print");
   expect(text(jobs[0]!)).toContain("EUR €");
+  expect(picture(jobs[0]!)).not.toBeNull();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Printer: network" })).toBeVisible();
 
@@ -156,6 +191,13 @@ test("virtual scanner and network printer: scan, sell, print through the bridge,
   expect(has(receipt, [0x1b, 0x40])).toBe(true); // printer reset
   expect(has(receipt, [0x1d, 0x56, 0x42, 0x00])).toBe(true); // cut
   expect(has(receipt, [0x1b, 0x70, 0x00, 0x19, 0xfa])).toBe(true); // drawer kick
+  // The logo is above the text: 3 to 1, as wide as allowed, half of it black.
+  const printed = picture(receipt)!;
+  expect([printed.width, printed.height]).toEqual([384, 128]);
+  expect(printed.black).toBeCloseTo(0.5, 1);
+  expect(receipt.indexOf(Buffer.from([0x1d, 0x76, 0x30]))).toBeLessThan(
+    receipt.indexOf("Tea bags"),
+  );
   const code = barcode(receipt);
   expect(code).toMatch(/^TF[0-9a-fA-F]+$/);
   console.log(`--- virtual printer received ---\n${body.trim()}\n[barcode ${code}]\n---`);

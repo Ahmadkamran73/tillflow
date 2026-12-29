@@ -12,6 +12,7 @@ import {
   storedReceipt,
   storedSale,
 } from "@/lib/register/stored-receipt";
+import { getLogo } from "@/lib/storage";
 import { PrintButton } from "./print-button";
 
 export const metadata: Metadata = { title: `${t("receipt.title")} · ${t("app.name")}` };
@@ -38,7 +39,7 @@ export default async function SaleReceiptPage({
   if (sale.error) throw new Error("Could not load the sale");
   if (!sale.data) notFound();
 
-  const [org, lines, payments, register, location, refunds] = await Promise.all([
+  const [org, lines, payments, register, location, refunds, logo] = await Promise.all([
     getOrganisation(orgId),
     supabase
       .from("sale_lines")
@@ -72,6 +73,7 @@ export default async function SaleReceiptPage({
       .select("id", { count: "exact", head: true })
       .eq("org_id", orgId)
       .eq("original_sale_id", saleId),
+    getLogo(supabase, orgId),
   ]);
   if (lines.error || payments.error || register.error || location.error || refunds.error) {
     throw new Error("Could not load the sale");
@@ -112,7 +114,7 @@ export default async function SaleReceiptPage({
         </p>
       )}
       <div className="print-report rounded-lg border bg-white p-6">
-        <ReceiptDocument receipt={receipt} />
+        <ReceiptDocument receipt={receipt} logo={logo} />
       </div>
     </section>
   );
