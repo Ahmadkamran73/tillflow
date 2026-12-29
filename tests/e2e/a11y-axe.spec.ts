@@ -104,6 +104,7 @@ test("onboarding steps, then the back office in light and dark", async ({ page }
     "reports/sales-by-day",
     "settings",
     "settings/privacy",
+    "settings/logo",
     "settings/tills",
     "settings/tenders",
     "settings/vat",

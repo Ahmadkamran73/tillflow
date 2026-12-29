@@ -10,6 +10,7 @@ import {
   deviceBillingReadOnly,
   deviceFeedMeta,
   deviceFeedTable,
+  deviceLogoVersion,
   deviceRefundMeta,
   deviceRestaurantMeta,
   deviceTenderTypes,
@@ -58,6 +59,7 @@ export async function getCatalogFeed(
     .object({ refund_override_cents: z.int().min(0), last_refund_seq: z.int().min(0) })
     .safeParse(await deviceRefundMeta(tokenHash));
   const readOnly = await deviceBillingReadOnly(tokenHash);
+  const logoVersion = await deviceLogoVersion(tokenHash);
   const rawRestaurant = await deviceRestaurantMeta(tokenHash);
   const restaurant = rawRestaurant ? parseRestaurantMeta(rawRestaurant) : null;
   const rawTypes = await deviceTenderTypes(tokenHash);
@@ -89,6 +91,7 @@ export async function getCatalogFeed(
       refundOverrideCents: refundMeta.success ? refundMeta.data.refund_override_cents : undefined,
       serviceChargeBp: restaurant?.serviceChargeBp,
       readOnly,
+      logoVersion,
     },
     floors: restaurant?.floors ?? [],
     tables: restaurant?.tables ?? [],

@@ -12,6 +12,8 @@ export {
   deviceFeedMeta,
   deviceFeedTable,
   deviceFindSale,
+  deviceLogo,
+  deviceLogoVersion,
   deviceRefundMeta,
   deviceRestaurantMeta,
   deviceRefundsKnown,

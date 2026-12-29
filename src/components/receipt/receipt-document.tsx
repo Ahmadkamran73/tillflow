@@ -23,7 +23,14 @@ function Row({ label, value, strong }: { label: ReactNode; value: string; strong
  * through container queries: a table on A4/A5, one column on a till roll. Amounts come from the
  * `Receipt`; nothing is calculated here. Always black on white, because it is a printed document.
  */
-export function ReceiptDocument({ receipt: r }: { receipt: Receipt }) {
+export function ReceiptDocument({
+  receipt: r,
+  logo,
+}: {
+  receipt: Receipt;
+  /** The shop's logo as a data URL. */
+  logo?: string | null;
+}) {
   const invoice = r.kind === "vat_invoice";
   const wide = "hidden @lg:table-cell";
   const num = "py-1.5 pl-3 text-right align-top whitespace-nowrap tabular-nums";
@@ -32,6 +39,15 @@ export function ReceiptDocument({ receipt: r }: { receipt: Receipt }) {
       <div className="flex flex-col gap-4">
         <header className="flex flex-col gap-3 border-b-2 border-black pb-3 @lg:flex-row @lg:justify-between">
           <div className="text-center @lg:text-left">
+            {logo && (
+              // The name is printed below it, so the picture adds nothing to read out.
+              // eslint-disable-next-line @next/next/no-img-element -- a data URL, printed offline
+              <img
+                src={logo}
+                alt=""
+                className="mx-auto mb-2 max-h-20 max-w-48 object-contain @lg:mx-0"
+              />
+            )}
             <p className="text-[1.4em] leading-tight font-bold">{r.business.name}</p>
             {r.business.address.map((a, i) => (
               <p key={i} className="whitespace-pre-line">
