@@ -10,6 +10,8 @@ The register prints in one of three ways, chosen per device under **Printer** in
 
 A cash sale sends a drawer-kick pulse (`ESC p 0 25 250`, pin 2) after the receipt. The drawer must be plugged into the **printer's** RJ11 port. Card-only sales never kick the drawer.
 
+The shop's logo (Settings > Business logo) prints in browser mode only; the two thermal modes send text.
+
 ## USB (WebUSB)
 
 1. Use Chrome or Edge. Open Printer, choose **USB**, press **Choose USB printer** and pick the printer.

@@ -2542,7 +2542,7 @@ export function Register({ orgId }: { orgId: string }) {
       {shift === undefined && dialog === null && !!till && (
         <OpenShiftDialog onOpen={(f) => void openShiftNow(f)} onLock={() => setCashier(null)} />
       )}
-      <PrintArea job={printJob} cols={printer.cols} />
+      <PrintArea job={printJob} cols={printer.cols} logo={data?.logo} />
     </IdleWarningContext.Provider>
   );
 }

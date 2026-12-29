@@ -42,3 +42,31 @@ export async function getImportFile(
   if (typeof data !== "string") return null;
   return Buffer.from(data.startsWith("\\x") ? data.slice(2) : data, "hex");
 }
+
+const pngUrl = (value: unknown): string | null =>
+  typeof value === "string" && value.startsWith("\\x")
+    ? `data:image/png;base64,${Buffer.from(value.slice(2), "hex").toString("base64")}`
+    : null;
+
+/** Saves the business logo (a PNG already checked by the caller), or removes it with null. */
+export async function putLogo(
+  supabase: SupabaseClient,
+  a: { orgId: string; auditId: string; bytes: Buffer | null },
+) {
+  return supabase.rpc("set_organisation_logo", {
+    p_org: a.orgId,
+    p_bytes: a.bytes && hex(a.bytes),
+    p_audit_id: a.auditId,
+  });
+}
+
+/** The business logo as a data URL for an <img>, or null. RLS: owner and managers of the shop. */
+export async function getLogo(supabase: SupabaseClient, orgId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("organisation_logos")
+    .select("bytes")
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the logo");
+  return pngUrl(data?.bytes);
+}

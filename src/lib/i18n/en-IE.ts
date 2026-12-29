@@ -6,6 +6,7 @@ import { privacyEnIE } from "./privacy-en-IE";
 import { suppliersEnIE } from "./suppliers-en-IE";
 import { deviceEnIE } from "./device-en-IE";
 import { inventoryEnIE } from "./inventory-en-IE";
+import { logoEnIE } from "./logo-en-IE";
 import { refundsEnIE } from "./refunds-en-IE";
 import { registerEnIE } from "./register-en-IE";
 import { restaurantEnIE } from "./restaurant-en-IE";
@@ -187,6 +188,7 @@ export const enIE = {
   ...shiftsEnIE,
   ...inventoryEnIE,
   ...tendersEnIE,
+  ...logoEnIE,
   ...refundsEnIE,
   ...customersEnIE,
   ...suppliersEnIE,
