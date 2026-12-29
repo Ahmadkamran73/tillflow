@@ -15,6 +15,7 @@ import {
   parseCents,
   refundNeedsOverride,
   settleRefund,
+  spreadRefund,
   suggestRefundLegs,
   type RateRow,
   type RefundLeg,
@@ -100,16 +101,25 @@ export function RefundDoneDialog({
 type Step = "find" | "lines" | "pay" | "approve";
 type Role = StaffMember["role"];
 
-/** What the cashier chose to give back by card; cash is always the remainder. */
-type Pay = {
-  card: string;
-  cardType: string | null;
-  cashType: string | null;
-  cardRef: string;
+const nonCashMethods = ["card", "cheque"] as const;
+type NonCash = (typeof nonCashMethods)[number];
+/** One payment by card or cheque on the sale, and what the cashier gives back by it. */
+type NonCashPay = {
+  method: NonCash;
+  /** The type the customer paid with ("Debit card"), as it was named then. */
+  label: string;
+  takenCents: number;
+  amount: string;
+  type: string | null;
+  ref: string;
+  /** Card tip to return: a void only. */
   tip: string;
 };
 
-const methodOptions = (options: TenderOption[], method: "cash" | "card") =>
+/** What the cashier chose to give back by card and cheque; cash is always the remainder. */
+type Pay = { nonCash: NonCashPay[]; cashType: string | null };
+
+const methodOptions = (options: TenderOption[], method: TenderOption["method"]) =>
   options.filter((o) => o.method === method);
 
 /**
@@ -179,6 +189,8 @@ export function RefundDialog({
   const [serialText, setSerialText] = useState("");
 
   const [qtys, setQtys] = useState<Record<number, number>>({});
+  /** Typed quantities that are not a whole number up to what is left, by line. */
+  const [badQty, setBadQty] = useState<Record<number, string>>({});
   const [restock, setRestock] = useState<Record<number, boolean>>({});
   const [whole, setWhole] = useState(false);
   // An exchange: the returned goods become credit on the sale in the cart.
@@ -311,6 +323,7 @@ export function RefundDialog({
     }
     setDetail(d);
     setQtys({});
+    setBadQty({});
     setRestock({});
     setWhole(false);
     setReason("");
@@ -391,41 +404,72 @@ export function RefundDialog({
   // Credit is what the new sale can take of the returned value; any rest goes back as money.
   const credit = exchange ? Math.min(total, cartTotalCents) : 0;
   const noteNeeded = reason === "other" && note.trim().length === 0;
-  const linesReady = !!priced?.ok && !!reason && !noteNeeded;
+  const linesReady = !!priced?.ok && !!reason && !noteNeeded && Object.keys(badQty).length === 0;
 
   function setQty(lineNo: number, qty: number, max: number) {
     setQtys((q) => ({ ...q, [lineNo]: Math.max(0, Math.min(max, qty)) }));
+    setBadQty((b) =>
+      Object.fromEntries(Object.entries(b).filter(([line]) => Number(line) !== lineNo)),
+    );
+  }
+
+  /** A typed quantity is never guessed at: "1.5" or more than is left stays, marked wrong. */
+  function typeQty(lineNo: number, text: string, max: number) {
+    const ok = /^\d*$/.test(text) && Number(text) <= max;
+    setQty(lineNo, ok ? Number(text) : 0, max);
+    if (!ok) setBadQty((b) => ({ ...b, [lineNo]: text }));
   }
 
   // ------------------------------------------------------------------ paying back
-  const available = detail ? availableOf(detail) : { cash: 0, card: 0 };
-  const cardOptions = methodOptions(tenderOptions, "card");
+  const available = detail ? availableOf(detail) : { cash: 0, card: 0, cheque: 0 };
+  const nonCashOptions = {
+    card: methodOptions(tenderOptions, "card"),
+    cheque: methodOptions(tenderOptions, "cheque"),
+  };
   const cashOptions = methodOptions(tenderOptions, "cash");
 
   function startPay() {
     if (!detail || !priced?.ok) return;
     const legs = suggestRefundLegs(priced.totals.total, available, { roundCash, credit });
-    const amount = (m: "card") => centsToInput(legs.find((l) => l.method === m)?.amount ?? 0);
-    const originalTip = detail.payments.reduce((n, p) => n + (p.method === "card" ? p.tip : 0), 0);
-    setPay({
-      card: amount("card") === "0.00" ? "" : amount("card"),
-      cardType: cardOptions[0]?.id ?? null,
-      cashType: cashOptions[0]?.id ?? null,
-      cardRef: "",
-      tip: kind === "void" && originalTip > 0 ? centsToInput(originalTip) : "",
+    // One part per payment the customer made, so a debit and a credit card each get their own back.
+    const nonCash = nonCashMethods.flatMap((m): NonCashPay[] => {
+      if (available[m] <= 0) return [];
+      const taken = detail.payments.filter((p) => p.method === m);
+      const back = spreadRefund(
+        legs.find((l) => l.method === m)?.amount ?? 0,
+        taken.map((p) => p.amount),
+        detail.refunded[m],
+      );
+      const options = nonCashOptions[m];
+      return taken.map((p, i) => ({
+        method: m,
+        label: p.label ?? t(`refund.method.${m}`),
+        takenCents: p.amount,
+        amount: back[i]! > 0 ? centsToInput(back[i]!) : "",
+        type: (options.find((o) => o.id === p.type_id) ?? options[0])?.id ?? null,
+        ref: "",
+        tip: kind === "void" && m === "card" && p.tip > 0 ? centsToInput(p.tip) : "",
+      }));
     });
+    setPay({ nonCash, cashType: cashOptions[0]?.id ?? null });
     setPayError("");
     setStep("pay");
   }
 
-  const cardCents = pay ? (parseCents(pay.card) ?? 0) : 0;
-  const tipCents = pay && kind === "void" && register.tips ? (parseCents(pay.tip) ?? 0) : 0;
-  const cashShare = Math.max(total - credit - cardCents, 0);
+  const nonCashCents = pay?.nonCash.map((n) => parseCents(n.amount) ?? 0) ?? [];
+  const cashShare = Math.max(total - credit - nonCashCents.reduce((n, c) => n + c, 0), 0);
   const cashCents = cashDueOf(cashShare, roundCash);
 
-  const legs: RefundLeg[] = [];
-  if (cardCents > 0) legs.push({ method: "card", amount: cardCents, tip: tipCents });
-  if (cashCents > 0) legs.push({ method: "cash", amount: cashCents });
+  // Each leg with the part it came from (none for cash).
+  const parts: { leg: RefundLeg; from: NonCashPay | null }[] = [];
+  pay?.nonCash.forEach((n, i) => {
+    if (nonCashCents[i]! <= 0) return;
+    const tip =
+      n.method === "card" && kind === "void" && register.tips ? (parseCents(n.tip) ?? 0) : 0;
+    parts.push({ leg: { method: n.method, amount: nonCashCents[i]!, tip }, from: n });
+  });
+  if (cashCents > 0) parts.push({ leg: { method: "cash", amount: cashCents }, from: null });
+  const legs = parts.map((p) => p.leg);
   const settlement =
     pay && priced?.ok
       ? settleRefund(total, legs, available, {
@@ -446,16 +490,15 @@ export function RefundDialog({
   function buildLegs(): LocalRefundLeg[] | null {
     if (!pay || !settlement?.ok) return null;
     const out: LocalRefundLeg[] = [];
-    for (const l of legs) {
-      const isCard = l.method === "card";
-      const refText = isCard ? pay.cardRef : "";
+    for (const { leg: l, from: chosen } of parts) {
+      const refText = chosen?.ref ?? "";
       const ref = refText.trim() ? tenderReference.safeParse(refText) : null;
       if (ref && !ref.success) {
         setPayError(t("refund.error.invalid"));
         return null;
       }
-      const typeId = isCard ? pay.cardType : pay.cashType;
-      const options = isCard ? cardOptions : cashOptions;
+      const typeId = chosen ? chosen.type : pay.cashType;
+      const options = chosen ? nonCashOptions[chosen.method] : cashOptions;
       out.push({
         id: uuidv7(),
         typeId,
@@ -694,7 +737,20 @@ export function RefundDialog({
                       >
                         <MinusIcon aria-hidden />
                       </Button>
-                      <span role="status" className="min-w-24 text-center font-mono tabular-nums">
+                      <Input
+                        inputMode="numeric"
+                        autoComplete="off"
+                        aria-label={t("refund.quantity", { name: l.name, count: left })}
+                        value={badQty[l.line_no] ?? String(qty)}
+                        aria-invalid={l.line_no in badQty}
+                        aria-describedby={
+                          l.line_no in badQty ? `refund-qty-error-${l.line_no}` : undefined
+                        }
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => typeQty(l.line_no, e.target.value.trim(), left)}
+                        className="h-12 w-16 text-center font-mono text-base tabular-nums md:text-base"
+                      />
+                      <span role="status" className="sr-only">
                         {t("refund.returning", { count: qty })}
                       </span>
                       <Button
@@ -708,6 +764,17 @@ export function RefundDialog({
                       >
                         <PlusIcon aria-hidden />
                       </Button>
+                      {left > 1 && (
+                        <Button
+                          type="button"
+                          size="touch"
+                          variant="outline"
+                          aria-label={t("refund.allOf", { name: l.name, count: left })}
+                          onClick={() => setQty(l.line_no, left, left)}
+                        >
+                          {t("refund.all", { count: left })}
+                        </Button>
+                      )}
                       <label className="ml-auto flex min-h-12 items-center gap-2 text-sm">
                         <input
                           type="checkbox"
@@ -720,6 +787,11 @@ export function RefundDialog({
                         {t("refund.restock")}
                       </label>
                     </div>
+                  )}
+                  {l.line_no in badQty && (
+                    <p id={`refund-qty-error-${l.line_no}`} role="alert" className="text-sm">
+                      {t("refund.quantityError", { count: left })}
+                    </p>
                   )}
                   {hasDeposit && qty > 0 && (
                     <span className="text-muted-foreground text-xs">
@@ -740,6 +812,7 @@ export function RefundDialog({
               onClick={() => {
                 setWhole((w) => !w);
                 setQtys({});
+                setBadQty({});
                 if (!whole && !reason) setReason("void_mistake");
               }}
             >
@@ -833,7 +906,10 @@ export function RefundDialog({
 
   // ------------------------------------------------------------------ pay back
   if (!pay || !priced?.ok || !settlement) return null;
-  const set = (patch: Partial<Pay>) => setPay((p) => (p ? { ...p, ...patch } : p));
+  const setNonCash = (at: number, patch: Partial<NonCashPay>) =>
+    setPay((p) =>
+      p ? { ...p, nonCash: p.nonCash.map((n, i) => (i === at ? { ...n, ...patch } : n)) } : p,
+    );
   const error = settlement.error;
 
   return (
@@ -847,65 +923,74 @@ export function RefundDialog({
         </p>
       )}
 
-      {available.card > 0 && (
-        <fieldset className="flex flex-col gap-2 rounded-lg border-2 p-2">
-          <legend className="px-1 text-sm font-semibold">
-            {t("refund.method.card")} ·{" "}
-            {t("refund.available", { amount: formatCents(available.card) })}
-          </legend>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t("refund.amountFor", { label: t("refund.method.card") })}
-            <Input
-              inputMode="decimal"
-              value={pay.card}
-              onChange={(e) => set({ card: e.target.value })}
-              className="h-12 font-mono text-base tabular-nums"
-            />
-          </label>
-          {cardOptions.length > 1 && (
+      {pay.nonCash.map((n, i) => {
+        const m = n.method;
+        return (
+          <fieldset key={i} className="flex flex-col gap-2 rounded-lg border-2 p-2">
+            <legend className="px-1 text-sm font-semibold">
+              {n.label} · {t("refund.taken", { amount: formatCents(n.takenCents) })}
+            </legend>
             <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("refund.type", { method: t("refund.method.card") })}
-              <select
-                value={pay.cardType ?? ""}
-                onChange={(e) => set({ cardType: e.target.value || null })}
-                className="border-input bg-background h-12 rounded-lg border-2 px-3 text-base"
-              >
-                {cardOptions.map((o) => (
-                  <option key={o.id ?? "card"} value={o.id ?? ""}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t("refund.reference")}
-            <Input
-              autoComplete="off"
-              maxLength={40}
-              value={pay.cardRef}
-              onChange={(e) => set({ cardRef: e.target.value })}
-              aria-describedby="refund-ref-hint"
-              className="h-12 text-base"
-            />
-            <span id="refund-ref-hint" className="text-muted-foreground text-xs font-normal">
-              {t("refund.referenceHint")}
-            </span>
-          </label>
-          {cardCents > 0 && <p className="text-muted-foreground text-xs">{t("refund.cardNote")}</p>}
-          {kind === "void" && register.tips && cardCents > 0 && (
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {t("refund.tipBack")}
+              {t("refund.amountFor", { label: n.label })}
               <Input
                 inputMode="decimal"
-                value={pay.tip}
-                onChange={(e) => set({ tip: e.target.value })}
+                value={n.amount}
+                onChange={(e) => setNonCash(i, { amount: e.target.value })}
                 className="h-12 font-mono text-base tabular-nums"
               />
             </label>
-          )}
-        </fieldset>
-      )}
+            {nonCashOptions[m].length > 1 && (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("refund.type", { method: t(`refund.method.${m}`) })}
+                <select
+                  value={n.type ?? ""}
+                  onChange={(e) => setNonCash(i, { type: e.target.value || null })}
+                  className="border-input bg-background h-12 rounded-lg border-2 px-3 text-base"
+                >
+                  {nonCashOptions[m].map((o) => (
+                    <option key={o.id ?? m} value={o.id ?? ""}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              {t(m === "cheque" ? "refund.chequeNumber" : "refund.reference")}
+              <Input
+                autoComplete="off"
+                maxLength={40}
+                value={n.ref}
+                onChange={(e) => setNonCash(i, { ref: e.target.value })}
+                aria-describedby={`refund-ref-hint-${i}`}
+                className="h-12 text-base"
+              />
+              <span
+                id={`refund-ref-hint-${i}`}
+                className="text-muted-foreground text-xs font-normal"
+              >
+                {t(m === "cheque" ? "refund.chequeNumberHint" : "refund.referenceHint")}
+              </span>
+            </label>
+            {nonCashCents[i]! > 0 && (
+              <p className="text-muted-foreground text-xs">
+                {t(m === "cheque" ? "refund.chequeNote" : "refund.cardNote")}
+              </p>
+            )}
+            {m === "card" && kind === "void" && register.tips && nonCashCents[i]! > 0 && (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                {t("refund.tipBack")}
+                <Input
+                  inputMode="decimal"
+                  value={n.tip}
+                  onChange={(e) => setNonCash(i, { tip: e.target.value })}
+                  className="h-12 font-mono text-base tabular-nums"
+                />
+              </label>
+            )}
+          </fieldset>
+        );
+      })}
 
       <div className="rounded-lg border-2 p-2">
         <p className="flex justify-between font-semibold">

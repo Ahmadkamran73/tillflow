@@ -53,10 +53,15 @@ export function shiftReportLines(
     row(t("shift.vat"), formatCents(s.vatCents)),
     row(t("shift.cashSales"), formatCents(s.cashSalesCents)),
     row(t("shift.cardSales"), formatCents(s.cardSalesCents)),
+    // Cheques go to the bank with the takings, so they are counted apart from the drawer's cash.
+    ...(s.chequeSalesCents ? [row(t("shift.chequeSales"), formatCents(s.chequeSalesCents))] : []),
     row(t("shift.tips"), formatCents(s.tipsCents)),
     row(`${t("shift.refunds")} (${s.refundCount})`, formatCents(s.refundCents)),
     row(t("shift.cashRefunds"), formatCents(s.cashRefundsCents)),
     row(t("shift.cardRefunds"), formatCents(s.cardRefundsCents)),
+    ...(s.chequeRefundsCents
+      ? [row(t("shift.chequeRefunds"), formatCents(s.chequeRefundsCents))]
+      : []),
     rule,
     row(t("shift.floatLabel"), formatCents(s.floatCents)),
     row(t("shift.cashSales"), formatCents(s.cashSalesCents)),

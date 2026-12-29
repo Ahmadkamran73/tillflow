@@ -26,7 +26,7 @@ export const refundLegInput = z
     id: z.uuid(),
     /** The location's tender type to record the payment-back against; null when unknown. */
     typeId: z.uuid().nullable(),
-    method: z.enum(["cash", "card"]),
+    method: z.enum(["cash", "card", "cheque"]),
     /** What leaves the shop by this method (cash: the rounded cash share). */
     amountCents: z.int().min(1).max(100_000_000),
     /** A card tip handed back; voids only. */

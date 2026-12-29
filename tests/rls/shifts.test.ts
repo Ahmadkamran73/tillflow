@@ -88,7 +88,7 @@ async function sell(
 
 const typeId = async (ctx: Ctx, shop: Shop, method: string) =>
   (
-    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = ${method}`
+    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = ${method} order by sort`
   )[0]!.id as string;
 
 describe("shift events", () => {
@@ -364,7 +364,8 @@ describe("Z report", () => {
           refund_count: 0,
         }),
       );
-      const [z] = await ctx.sql`select review_flags, over_short_cents from shift_closes`;
+      const [z] =
+        await ctx.sql`select review_flags, over_short_cents from shift_closes where shift_id = ${shift}`;
       expect([...z!.review_flags].sort()).toEqual(["counts_differ", "z_differs"]);
       expect(z!.over_short_cents).toBe(0);
     }));
@@ -468,7 +469,7 @@ describe("hardening from the audits", () => {
           rejected_count: 1,
         }),
       );
-      const [z] = await ctx.sql`select review_flags from shift_closes`;
+      const [z] = await ctx.sql`select review_flags from shift_closes where shift_id = ${shift}`;
       expect(z!.review_flags).toEqual(["rejected_excluded"]);
     }));
 

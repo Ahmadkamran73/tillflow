@@ -12,6 +12,11 @@ export function uniqueEmail(label: string) {
   return `e2e-${label}-${randomUUID().slice(0, 8)}@example.test`;
 }
 
+/** A login listed in SUPERADMIN_EMAILS for this run (see playwright.config.ts). Use each name once. */
+export function superadminEmail(name: "norow" | "admin" | "endtrial" | "axe" | "billing") {
+  return `e2e-sa-${name}-${process.env.E2E_SUPERADMIN_RUN}@example.test`;
+}
+
 /** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) so the test can act as the authenticator app. */
 export function totp(base32Secret: string, now = Date.now()) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

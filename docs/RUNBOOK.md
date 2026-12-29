@@ -106,8 +106,8 @@ Keep one short entry per incident in `docs/STATUS.md` (or a linked file): start 
 ## 8. Secrets and access
 
 - Secrets live only in Hostinger's environment settings and GitHub environment secrets. `.env.local` stays on your machine and is never committed. If one leaks: rotate it at the provider, update Hostinger and GitHub, redeploy, then check logs for use.
-- The Supabase database password, the `tillflow_ops` role password, SMTP credentials, `BILLING_*` bank details and `SUPERADMIN_IP_ALLOWLIST` are the sensitive ones. Rotate on staff changes.
-- Super-admin needs the IP allowlist, a `platform_admins` row and a two-step sign-in. If you are locked out, edit the allowlist in the environment settings; do not loosen it to "any".
+- The Supabase database password, the `tillflow_ops` role password, SMTP credentials, `BILLING_*` bank details and `SUPERADMIN_EMAILS` are the sensitive ones. Rotate on staff changes.
+- Super-admin needs the login's email in `SUPERADMIN_EMAILS`, a `platform_admins` row and a two-step sign-in. If you are locked out, check the list in the environment settings and redeploy. **To remove a superadmin** delete their `platform_admins` row and sign out their sessions in Supabase (Authentication > Users) first, then take the email off the list: the list alone does not end access to the database functions.
 - Claude Code never gets production credentials (CLAUDE.md).
 
 ### Rotating a key, step by step
@@ -122,7 +122,7 @@ Keep one short entry per incident in `docs/STATUS.md` (or a linked file): start 
 
 | `SUPABASE_ACCESS_TOKEN` (personal `sbp_` token) | GitHub environment secrets | Create a new token, update GitHub, re-run the staging migrate workflow, delete the old token |
 
-| `BILLING_*`, `SUPERADMIN_IP_ALLOWLIST` | Hostinger environment | Edit and redeploy; check an invoice PDF and the super-admin page |
+| `BILLING_*`, `SUPERADMIN_EMAILS` | Hostinger environment | Edit and redeploy; check an invoice PDF and the super-admin page |
 
 | Serving-token signing key (`ops.signing_keys`) | Database | Needs a migration; tokens issued before it stop working and tills ask for the PIN again. Ask before doing this. |
 
@@ -135,7 +135,7 @@ After any rotation: `/api/health` ok, one sign-in, one till unlock, and look at 
 | Daily            | Read the error digest email (after 08:00 Dublin). Check `/api/health`.                                                                                          |
 | Monthly          | Restore test (section 4). Reconcile the bank statement and Mark invoices paid. Review Dependabot alerts.                                                        |
 | Monthly          | Check uptime monitors (UptimeRobot) still point at production and staging `/api/health`.                                                                        |
-| Quarterly        | Review who has access: Supabase, Hostinger, GitHub, the `platform_admins` table, the super-admin IP allowlist.                                                  |
+| Quarterly        | Review who has access: Supabase, Hostinger, GitHub, the `platform_admins` table, the super-admin email list.                                                    |
 | Yearly           | Independent penetration test (required before the pilot gate and yearly after). Review VAT rates against the Budget. Review the legal pages with the solicitor. |
 | On a rate change | Add a new effective-dated `tax_rates` row by migration; never edit old rows.                                                                                    |
 

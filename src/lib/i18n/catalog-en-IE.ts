@@ -10,6 +10,7 @@ export const catalogEnIE = {
   "catalog.noCategory": "No category",
   "catalog.empty": "No products yet",
   "catalog.emptyBody": "Add your first product to start selling.",
+  "catalog.resultCount": "Found: {n}",
   "catalog.noMatches": "No products match your search.",
   "catalog.col.name": "Name",
   "catalog.col.category": "Category",

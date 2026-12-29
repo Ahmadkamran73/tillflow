@@ -121,7 +121,7 @@ import {
 import { useCatalog, useCatalogRefresh } from "@/lib/register/use-catalog";
 import { useSync } from "@/lib/sync/use-sync";
 import { useScanner } from "@/lib/register/use-scanner";
-import { PrintArea } from "@/components/register/print-area";
+import { PrintArea, type PrintJob } from "@/components/register/print-area";
 import { emailReceipt } from "./actions";
 import {
   AgeCheck,
@@ -254,7 +254,7 @@ export function Register({ orgId }: { orgId: string }) {
   // Print results shown inside the open dialog (the cart pane's status is behind its scrim).
   const [dialogStatus, setDialogStatus] = useState({ text: "", n: 0 });
   const [stationSetup, setStationSetup] = useState<StationSetup>(noStations);
-  const [printJob, setPrintJob] = useState<{ n: number; lines: string[] } | null>(null);
+  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
   // Who is serving. Memory only: a reload locks the till.
   const [cashier, setCashier] = useState<Cashier | null>(null);
   // The shift open on this till: `null` while it is being read from IndexedDB, `undefined` when none
@@ -645,7 +645,12 @@ export function Register({ orgId }: { orgId: string }) {
     );
     const result = await printLines(printer, lines, opts.kick ?? false);
     if (result === "printed") return t("register.printed");
-    setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
+    // The browser prints the formatted document; a gift receipt has no amounts and stays text.
+    setPrintJob((j) => ({
+      n: (j?.n ?? 0) + 1,
+      lines,
+      ...(opts.gift ? {} : { receipt }),
+    }));
     return result === "failed" ? t("register.printFallback") : t("register.printed");
   }
 

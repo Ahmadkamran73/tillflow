@@ -73,7 +73,7 @@ export const feedSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        method: z.enum(["cash", "card"]),
+        method: z.enum(["cash", "card", "cheque"]),
         label: z.string(),
         sort: z.int(),
       }),

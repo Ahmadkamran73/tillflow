@@ -115,6 +115,28 @@ describe("device shift", () => {
     ).toBe("milk");
   });
 
+  it("counts cheques apart from cards and out of the drawer", async () => {
+    const shift = await openShift(db, {
+      registerId: REG,
+      cashierUserId: CASHIER,
+      floatCents: 5000,
+    });
+    const [line] = card(350);
+    await completeSale(db, {
+      registerId: REG,
+      cashierUserId: CASHIER,
+      cart,
+      tenders: [{ ...line!, method: "cheque", label: "Cheque" }],
+      expectedDueCents: 350,
+    });
+    expect(await summariseShift(db, shift)).toMatchObject({
+      cashSalesCents: 0,
+      cardSalesCents: 0,
+      chequeSalesCents: 350,
+      expectedCents: 5000,
+    });
+  });
+
   it("refuses bad cash moves and floats", async () => {
     const shift = await openShift(db, { registerId: REG, cashierUserId: CASHIER, floatCents: 0 });
     const move = (amountCents: number, note: string) =>

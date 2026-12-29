@@ -31,7 +31,7 @@ export type RefundReceipt = {
   payoutCents: number;
   legs: {
     label: string;
-    method: "cash" | "card";
+    method: "cash" | "card" | "cheque";
     cents: number;
     tipCents: number;
     reference?: string;

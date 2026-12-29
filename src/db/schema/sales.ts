@@ -176,7 +176,7 @@ export const payments = pgTable(
     }),
     index("payments_org_sale_idx").on(t.orgId, t.saleId),
     index("payments_org_created_idx").on(t.orgId, t.createdAt),
-    check("payments_method", sql`${t.method} in ('cash', 'card', 'exchange')`),
+    check("payments_method", sql`${t.method} in ('cash', 'card', 'cheque', 'exchange')`),
     // A cash remainder of 1-2c rounds to a zero amount, so zero is allowed; never negative.
     check("payments_amount", sql`${t.amountCents} >= 0`),
     check("payments_change_cash_only", sql`${t.method} = 'cash' or ${t.changeCents} = 0`),
@@ -376,7 +376,7 @@ export const refundPayments = pgTable(
     }),
     index("refund_payments_org_refund_idx").on(t.orgId, t.refundId),
     index("refund_payments_org_created_idx").on(t.orgId, t.createdAt),
-    check("refund_payments_method", sql`${t.method} in ('cash', 'card', 'exchange')`),
+    check("refund_payments_method", sql`${t.method} in ('cash', 'card', 'cheque', 'exchange')`),
     check("refund_payments_amount", sql`${t.amountCents} >= 0`),
     check(
       "refund_payments_tip",

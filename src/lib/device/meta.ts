@@ -40,7 +40,7 @@ export function parseSyncMeta(raw: unknown) {
 const tenderTypeRow = z.object({
   id: z.string(),
   // A string, not an enum: a location may still hold an archived type from before vouchers were
-  // removed; parseTenderMeta drops anything that is not cash or card.
+  // removed; parseTenderMeta drops anything the till cannot take.
   method: z.string(),
   label: z.string(),
   sort: z.int(),
@@ -56,7 +56,9 @@ const tenderMeta = z.object({
 export function parseTenderMeta(raw: unknown) {
   const m = tenderMeta.parse(raw);
   const types = m.types.flatMap((t) =>
-    t.method === "cash" || t.method === "card" ? [{ ...t, method: t.method }] : [],
+    t.method === "cash" || t.method === "card" || t.method === "cheque"
+      ? [{ ...t, method: t.method }]
+      : [],
   );
   return { businessType: m.business_type, types };
 }
