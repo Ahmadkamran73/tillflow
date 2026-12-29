@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { presets } from "@/config/business-type-presets";
 import { priceCart, type Cart, type CartLine } from "@/lib/register/cart";
 import type { ReceiptSale } from "@/lib/register/db";
-import { encodeEscpos, DRAWER_KICK } from "@/lib/register/print/escpos";
+import { encodeEscpos, DRAWER_KICK, rasterImage } from "@/lib/register/print/escpos";
 import { invoiceInput } from "@/lib/register/invoice";
 import {
   addMonths,
@@ -227,6 +227,27 @@ describe("escpos", () => {
     const kick = [...encodeEscpos(["x"], { kick: true })];
     expect(kick.slice(-DRAWER_KICK.length)).toEqual(DRAWER_KICK);
     expect([...encodeEscpos(["x"], { cut: false })]).not.toContain(0x56);
+  });
+
+  const rgba = (greys: number[]) => greys.flatMap((g) => [g, g, g, 255]);
+  it("turns a picture into raster bytes: size header, one bit per dot, padded rows", () => {
+    // 9 x 2: a black row with a white last dot, then a white row with a black last dot.
+    const px = [...Array(8).fill(0), 255, ...Array(8).fill(255), 0];
+    expect(rasterImage(rgba(px), 9, 2)).toEqual([
+      ...[0x1b, 0x61, 1, 0x1d, 0x76, 0x30, 0, 2, 0, 2, 0],
+      ...[0xff, 0x00, 0x00, 0x80],
+      ...[0x0a, 0x1b, 0x61, 0],
+    ]);
+  });
+  it("draws mid grey as about half the dots, and prints the logo before the text", () => {
+    const logo = rasterImage(rgba(Array(64 * 64).fill(128)), 64, 64);
+    const dots = logo.slice(11, 11 + 8 * 64).reduce((n, b) => {
+      return n + b.toString(2).replaceAll("0", "").length;
+    }, 0);
+    expect(dots / (64 * 64)).toBeCloseTo(0.5, 1);
+    const all = [...encodeEscpos(["x"], { logo })];
+    expect(all.slice(5, 5 + logo.length)).toEqual(logo);
+    expect(all[5 + logo.length]).toBe("x".charCodeAt(0));
   });
 });
 

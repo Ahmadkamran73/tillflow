@@ -643,7 +643,7 @@ export function Register({ orgId }: { orgId: string }) {
       printer.cols,
       receiptLabels(),
     );
-    const result = await printLines(printer, lines, opts.kick ?? false);
+    const result = await printLines(printer, lines, opts.kick ?? false, data?.logo);
     if (result === "printed") return t("register.printed");
     // The browser prints the formatted document; a gift receipt has no amounts and stays text.
     setPrintJob((j) => ({
@@ -801,7 +801,7 @@ export function Register({ orgId }: { orgId: string }) {
       header: data.org,
     });
     const lines = refundReceiptText(receipt, printer.cols);
-    const result = await printLines(printer, lines, kick);
+    const result = await printLines(printer, lines, kick, data.logo);
     if (result === "printed") return t("refund.printed");
     setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
     return result === "failed" ? t("register.printFallback") : t("refund.printed");
@@ -1669,7 +1669,9 @@ export function Register({ orgId }: { orgId: string }) {
             }}
             onTest={async (p) => {
               const lines = ["Tillflow", "Test print", "EUR \u20ac"];
-              if ((await printLines(p, lines, false)) === "printed")
+              // The receipt printer's test shows the logo as receipts will; a station's does not.
+              const logo = dialog.station ? undefined : data?.logo;
+              if ((await printLines(p, lines, false, logo)) === "printed")
                 announce(t("register.printed"));
               else {
                 setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));

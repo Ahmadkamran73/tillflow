@@ -10,7 +10,7 @@ The register prints in one of three ways, chosen per device under **Printer** in
 
 A cash sale sends a drawer-kick pulse (`ESC p 0 25 250`, pin 2) after the receipt. The drawer must be plugged into the **printer's** RJ11 port. Card-only sales never kick the drawer.
 
-The shop's logo (Settings > Business logo) prints in browser mode only; the two thermal modes send text.
+The shop's logo (Settings > Business logo) prints in every mode. The two thermal modes send it as a black and white raster image (`GS v 0`, at most 384 x 160 dots, 256 wide on 58 mm paper) above sale, invoice, gift and refund receipts; kitchen tickets and shift reports have no logo. **Test print** shows it. A printer that prints rows of odd characters instead does not support `GS v 0`: remove the logo or use browser mode.
 
 ## USB (WebUSB)
 

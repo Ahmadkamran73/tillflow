@@ -3,7 +3,7 @@ export const logoEnIE = {
   "logo.body":
     "Your logo is printed at the top of receipts and VAT invoices. Tills pick up a new logo within a minute or so of being online, and keep it for when they are offline.",
   "logo.thermal":
-    "Receipts sent straight to a thermal printer (USB or network) are text only, so the logo is not printed on them.",
+    "Thermal printers print it in black and white. To see how it looks, open Printer on the till and press Test print.",
   "logo.current": "Your logo now",
   "logo.none": "No logo yet. Receipts show the business name.",
   "logo.alt": "{name} logo",
