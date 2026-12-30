@@ -87,7 +87,24 @@ export const registerEnIE = {
     "That looks like a card number. Do not enter card numbers: type the terminal receipt reference instead.",
   "tender.badReference": "Use letters, numbers, spaces, - and / only (40 characters at most).",
   "tender.badTip": "The tip must be between 0 and the card amount.",
-  "tender.cashShort": "Cash must cover at least {amount}.",
+  "tender.cashShort":
+    "Cash must cover at least {amount}. To take only part of it in cash, tap Split payment.",
+  "tender.cashPartCoins":
+    "A part in cash must be an amount you can pay in coins, such as 5.05 or 5.10.",
+  "tender.cashPart": "Cash amount",
+  "tender.cashPartHint": "How much of the total is paid in cash. The rest is paid next.",
+  "tender.cashAgain":
+    "The cash is {amount} short because of rounding. Remove the cash payment and take it again.",
+  "tender.tooMany":
+    "{amount} still to pay, but a sale can have 10 payments at most. Remove one and take a larger amount.",
+  "tender.cartChanged":
+    "The sale changed after a payment was taken, so it was cleared: {payments}. Take it again here, or give it back.",
+  "tender.cardPartHint":
+    "How much of the total goes on the card. Take it on your card terminal first, then tap Approved.",
+  "tender.chequePartHint": "How much of the total is paid by cheque.",
+  "tender.split": "Split payment",
+  "tender.splitHint": "Choose how the first part is paid, then type its amount.",
+  "tender.half": "Half: {amount}",
   "tender.remove": "Remove {label} {amount}",
   "tender.removeShort": "Remove",
   "tender.removed": "{label} payment removed.",

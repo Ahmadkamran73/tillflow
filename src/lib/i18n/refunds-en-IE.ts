@@ -11,13 +11,14 @@ export const refundsEnIE = {
   "refund.scanHint": "Scan the barcode on the receipt, or pick a recent sale.",
   "refund.receiptNumber": "Receipt number on this till",
   "refund.receiptNumberHint": "Digits only, for example 42.",
-  "refund.serial": "Serial / IMEI",
   "refund.find": "Find",
   "refund.recent": "Recent sales on this till",
   "refund.recentNone": "No sales on this till yet.",
   "refund.notFound": "No sale found. Check the number, or scan the receipt.",
   "refund.notFoundOffline":
     "No sale found on this till. Without a connection only sales made here can be found.",
+  "refund.slipScanned":
+    "That is a refund slip from another till. Scan the original receipt instead.",
   "refund.searching": "Looking…",
   "refund.pick": "Choose this sale",
   "refund.saleOf": "{no} · {when}",

@@ -30,6 +30,7 @@ const audit = async (ctx: Ctx, orgId: string, action: string) =>
 /** Every superadmin function, with arguments that would succeed for a real admin. */
 function calls(ctx: Ctx, orgId: string): [string, () => Promise<unknown>][] {
   return [
+    ["platform", async () => ctx.sql`select public.admin_dashboard()`],
     ["list", async () => ctx.sql`select public.admin_list_orgs('', 10, 0)`],
     ["name", async () => ctx.sql`select public.admin_org_name(${orgId})`],
     ["usage", async () => ctx.sql`select public.admin_org_usage(${orgId})`],
@@ -576,5 +577,109 @@ describe("trial and pause actions before billing has started (0065)", () => {
       }
       const rows = await ctx.sql`select 1 from subscriptions where org_id = ${a.orgId}`;
       expect(rows).toHaveLength(0);
+    }));
+});
+
+describe("the platform dashboard", () => {
+  type Point = { from: string; value: number };
+  type Dash = {
+    cards: Record<string, number>;
+    signups_by_week: Point[];
+    received_by_month: Point[];
+    sales_by_day: Point[];
+    newest: Record<string, unknown>[];
+    activity: Record<string, unknown>[];
+  };
+  const read = async (ctx: Ctx, admin: Actor) =>
+    (await ctx.as(admin, () => ctx.sql`select public.admin_dashboard() as d`, AAL2))[0]!.d as Dash;
+  const last = (s: Point[]) => s[s.length - 1]!.value;
+
+  // Other rows may be in the local database, so every check compares before with after.
+  it("counts each business once, sums payments and sales, and leaves QA Test businesses out", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      const admin = await makeAdmin(ctx);
+      const base = await read(ctx, admin);
+      expect(base.signups_by_week).toHaveLength(12);
+      expect(base.received_by_month).toHaveLength(12);
+      expect(base.sales_by_day).toHaveLength(30);
+      const c0 = base.cards;
+      expect(c0.trial! + c0.active! + c0.overdue! + c0.paused!).toBe(c0.businesses);
+
+      // Shop A: overdue, one invoice paid today and one past due, a till seen now, 7 sales today.
+      await subscription(ctx, a, "overdue");
+      const invoice = async (no: number, period: string, paid: boolean) => {
+        const id = randomUUID();
+        await ctx.sql`insert into billing_invoices
+          (id, org_id, invoice_no, period_start, period_end, amount_ex_vat_cents, vat_rate_bp, vat_cents,
+           total_cents, due_on, payment_reference, supplier_name, supplier_address, supplier_vat_number, customer_name)
+          values (${id}, ${a.orgId}, ${no}, ${period}, ${period}::date + 27, 4900, 2300, 1127, 6027,
+                  '2026-01-01', ${makeReference("0126")}, 'S', 'S', 'S', 'C')`;
+        if (paid)
+          await ctx.sql`update billing_invoices set status = 'paid', paid_at = now(),
+            paid_on = (now() at time zone 'Europe/Dublin')::date, bank_reference = 'SECRET-BANK-REF',
+            marked_paid_by = ${admin.userId} where id = ${id}`;
+      };
+      await invoice(900001, "2026-02-01", true);
+      await invoice(900002, "2026-03-01", false);
+      await ctx.sql`update registers set last_seen_at = now(), device_token_hash = 'probe-a' where id = ${a.registerId}`;
+      const [loc] = await ctx.sql`select id from locations where org_id = ${a.orgId}`;
+      await ctx.sql`insert into daily_sales_summary (org_id, location_id, day, dim, key, label, sales_count, gross_cents)
+        values (${a.orgId}, ${loc!.id}, (now() at time zone 'Europe/Dublin')::date, 'total', 'all', 'All sales', 7, 123456789),
+               (${a.orgId}, ${loc!.id}, (now() at time zone 'Europe/Dublin')::date, 'hour', '10', '10', 7, 123456789)`;
+      await ctx.sql`insert into audit_log (id, org_id, actor_user_id, action, entity, after)
+        values (${randomUUID()}, ${a.orgId}, ${admin.userId}, 'superadmin.trial_extended', 'organisation', '{"note":"SECRET NOTE"}'),
+               (${randomUUID()}, ${a.orgId}, ${admin.userId}, 'superadmin.viewed', 'organisation', null)`;
+
+      const now = await read(ctx, admin);
+      const diff = (k: string) => now.cards[k]! - c0[k]!;
+      expect(diff("businesses")).toBe(0);
+      expect(diff("overdue")).toBe(1);
+      expect(diff("trial") + diff("active")).toBe(-1);
+      expect(diff("received_month_cents")).toBe(6027);
+      expect(diff("unpaid_invoices")).toBe(1);
+      expect(diff("unpaid_cents")).toBe(6027);
+      expect(diff("past_due_invoices")).toBe(1);
+      expect(diff("tills_seen_24h")).toBe(1);
+      expect(last(now.received_by_month) - last(base.received_by_month)).toBe(6027);
+      expect(last(now.sales_by_day) - last(base.sales_by_day)).toBe(7); // the 'hour' row is not added
+      const mine = now.activity.filter((x) => x.org_id === a.orgId);
+      expect(mine.map((x) => x.action)).toContain("superadmin.trial_extended");
+      expect(mine.map((x) => x.action)).not.toContain("superadmin.viewed");
+
+      // Names, states and times only: no notes, bank references, actors, secrets or one shop's takings.
+      expect(Object.keys(mine[0]!).sort()).toEqual(["action", "at", "id", "name", "org_id"]);
+      expect(Object.keys(now.newest[0]!).sort()).toEqual(
+        ["business_type", "created_at", "id", "last_active_at", "name", "state"].sort(),
+      );
+      const text = JSON.stringify(now);
+      for (const secret of ["SECRET", "probe-a", "argon2-secret", "123456789", admin.userId])
+        expect(text).not.toContain(secret);
+
+      // Renamed as one of our test shops, A disappears from every number; B is still counted.
+      await ctx.sql`update organisations set name = 'QA Test Probe' where id = ${a.orgId}`;
+      const without = await read(ctx, admin);
+      expect(without.cards.test_businesses! - c0.test_businesses!).toBe(1);
+      expect(without.cards.businesses! - c0.businesses!).toBe(-1);
+      expect(without.cards.received_month_cents).toBe(c0.received_month_cents);
+      expect(last(without.sales_by_day)).toBe(last(base.sales_by_day));
+      expect(JSON.stringify(without)).not.toContain(a.orgId);
+
+      // A paused business is paused, not trial; a closed one is in no card.
+      await ctx.sql`update organisations set status = 'read_only' where id = ${b.orgId}`;
+      expect((await read(ctx, admin)).cards.paused! - c0.paused!).toBe(1);
+      await ctx.sql`update organisations set status = 'closed' where id = ${b.orgId}`;
+      const closed = await read(ctx, admin);
+      expect(closed.cards.paused).toBe(c0.paused);
+      expect(closed.cards.businesses! - c0.businesses!).toBe(-2);
+      expect(closed.cards.new_this_month! - c0.new_this_month!).toBe(-2);
+    }));
+
+  it("the test-business helper is not callable by a signed-in user", () =>
+    inWorld(async (ctx) => {
+      await ctx.denied(
+        () => ctx.as(ctx.world.a.owner, () => ctx.sql`select app.is_test_business('x')`, AAL2),
+        NOT_ALLOWED,
+      );
     }));
 });

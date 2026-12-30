@@ -121,4 +121,19 @@ Hostinger runs the build and start commands you give it, and `next start` works 
 | A or CNAME | `staging` | shown by hPanel when you connect `staging.tillflow.ie` to the staging app | 300  | Staging app                         |
 | TXT        | `_dmarc`  | `v=DMARC1; p=none; rua=mailto:dmarc@tillflow.ie`                          | 3600 | Recommended DMARC (start at `none`) |
 
+### Sending from tillflow.ie
+
+The mailboxes `no-reply@`, `support@` and `info@tillflow.ie` exist, and the domain's MX, SPF, DKIM and
+DMARC records are in place for Hostinger mail (checked 2026-12-30). Mail sent through Gmail does not
+carry them, which is a common reason for landing in spam. To switch:
+
+1. hPanel > Emails > `no-reply@tillflow.ie`: set a password and keep it in the password manager.
+2. hPanel > each app > Environment variables: `SMTP_HOST=smtp.hostinger.com`, `SMTP_PORT=465`,
+   `SMTP_USER=no-reply@tillflow.ie`, `SMTP_PASS` = that password, `EMAIL_FROM=no-reply@tillflow.ie`,
+   `ALERT_FROM=no-reply@tillflow.ie`. Restart or redeploy the app.
+3. Supabase > Authentication > Emails > SMTP settings, in each project: the same host, port, user and
+   password, sender `no-reply@tillflow.ie`, sender name `Tillflow`.
+4. Send a test to Gmail and to a Microsoft address. In Gmail, "Show original" must say PASS for SPF,
+   DKIM and DMARC.
+
 Email: no sending-domain DNS records are needed while alerts go out through Gmail SMTP. When a `tillflow.ie` mailbox is created, add the SPF, DKIM and DMARC records its provider gives you, and do not create a second SPF record on the same name. Leave the existing landing-page records for `tillflow.ie` and `www` alone.

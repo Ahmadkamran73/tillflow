@@ -1,22 +1,7 @@
-import type { ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import { ratePercent, type Receipt } from "@/lib/register/receipt";
-
-function Row({ label, value, strong }: { label: ReactNode; value: string; strong?: boolean }) {
-  return (
-    <div
-      className={
-        strong
-          ? "flex justify-between gap-4 border-y-2 border-black py-1.5 text-[1.25em] font-bold"
-          : "flex justify-between gap-4 py-0.5"
-      }
-    >
-      <dt>{label}</dt>
-      <dd className="shrink-0 tabular-nums">{value}</dd>
-    </div>
-  );
-}
+import { BusinessHeader, DocumentFooter, num, Row, VatTable, wide } from "./parts";
 
 /**
  * The formatted receipt or VAT invoice, for browser printing and the back office. It fits the paper
@@ -32,34 +17,11 @@ export function ReceiptDocument({
   logo?: string | null;
 }) {
   const invoice = r.kind === "vat_invoice";
-  const wide = "hidden @lg:table-cell";
-  const num = "py-1.5 pl-3 text-right align-top whitespace-nowrap tabular-nums";
   return (
     <div className="@container bg-white font-sans text-[13px] leading-snug text-black">
       <div className="flex flex-col gap-4">
         <header className="flex flex-col gap-3 border-b-2 border-black pb-3 @lg:flex-row @lg:justify-between">
-          <div className="text-center @lg:text-left">
-            {logo && (
-              // The name is printed below it, so the picture adds nothing to read out.
-              // eslint-disable-next-line @next/next/no-img-element -- a data URL, printed offline
-              <img
-                src={logo}
-                alt=""
-                className="mx-auto mb-2 max-h-20 max-w-48 object-contain @lg:mx-0"
-              />
-            )}
-            <p className="text-[1.4em] leading-tight font-bold">{r.business.name}</p>
-            {r.business.address.map((a, i) => (
-              <p key={i} className="whitespace-pre-line">
-                {a}
-              </p>
-            ))}
-            {r.business.vatNumber && (
-              <p>
-                {t("receipt.vatNo")} {r.business.vatNumber}
-              </p>
-            )}
-          </div>
+          <BusinessHeader business={r.business} logo={logo} />
           <div className="@lg:text-right">
             <p className="text-[1.4em] leading-tight font-bold uppercase">
               {invoice ? t("receipt.vatInvoice") : t("receipt.title")}
@@ -193,37 +155,8 @@ export function ReceiptDocument({
           )}
         </dl>
 
-        <table className="w-full border-collapse break-inside-avoid @lg:w-96">
-          <thead>
-            <tr className="border-b border-black">
-              <th scope="col" className="py-1 text-left">
-                {t("receipt.vatSummary")}
-              </th>
-              <th scope="col" className={num}>
-                {t("receipt.netCol")}
-              </th>
-              <th scope="col" className={num}>
-                {t("receipt.vat")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.vat.map((v) => (
-              <tr key={v.rateBp}>
-                <td className="py-1">
-                  {t("receipt.vat")} {ratePercent(v.rateBp)}
-                </td>
-                <td className={num}>{formatCents(v.netCents)}</td>
-                <td className={num}>{formatCents(v.vatCents)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <footer className="border-t border-black pt-2 text-center">
-          {r.footer && <p className="whitespace-pre-line">{r.footer}</p>}
-          {r.code && <p className="font-mono text-[0.8em] break-all">{r.code}</p>}
-        </footer>
+        <VatTable rows={r.vat} />
+        <DocumentFooter footer={r.footer} code={r.code} />
       </div>
     </div>
   );

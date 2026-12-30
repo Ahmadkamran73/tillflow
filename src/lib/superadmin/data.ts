@@ -58,6 +58,55 @@ async function call<T>(
   return schema.parse(data);
 }
 
+const cents = z.number().int().nonnegative();
+const n = z.number().int().nonnegative();
+const seriesPoint = z.object({ from: z.iso.date(), value: n });
+export type SeriesPoint = z.infer<typeof seriesPoint>;
+
+const platform = z.object({
+  cards: z.object({
+    businesses: n,
+    new_this_month: n,
+    trial: n,
+    trials_ending_7d: n,
+    active: n,
+    overdue: n,
+    paused: n,
+    received_month_cents: cents,
+    unpaid_invoices: n,
+    unpaid_cents: cents,
+    past_due_invoices: n,
+    tills_paired: n,
+    tills_seen_24h: n,
+    test_businesses: n,
+  }),
+  signups_by_week: z.array(seriesPoint),
+  received_by_month: z.array(seriesPoint),
+  sales_by_day: z.array(seriesPoint),
+  newest: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      business_type: z.string().nullable(),
+      state: z.string(),
+      created_at: z.string(),
+      last_active_at: ts,
+    }),
+  ),
+  activity: z.array(
+    z.object({
+      id: z.uuid(),
+      action: z.string(),
+      at: z.string(),
+      org_id: z.uuid(),
+      name: z.string(),
+    }),
+  ),
+});
+
+/** Platform-wide numbers for the /superadmin dashboard (our "QA Test" businesses are left out). */
+export const platformDashboard = (userId: string) => call("admin_dashboard", {}, platform, userId);
+
 export const PAGE_SIZE = 25;
 
 export const listOrgs = (userId: string, search: string, page: number) =>

@@ -3,6 +3,9 @@ import {
   cashDueOf,
   cashRound,
   defaultNonCashAmount,
+  halfOf,
+  isCashPart,
+  leftToPay,
   settleTenders,
   type TenderLine,
 } from "@/lib/money";
@@ -254,5 +257,43 @@ describe("defaultNonCashAmount", () => {
     expect(defaultNonCashAmount(100, [card(500)])).toBe(0);
     expect(() => defaultNonCashAmount(100.5, [])).toThrow();
     expect(() => defaultNonCashAmount(100, [card(1.5)])).toThrow();
+  });
+});
+
+describe("a split that starts with cash", () => {
+  it("leftToPay counts the cash part, never below zero", () => {
+    expect(leftToPay(1234, [])).toBe(1234);
+    expect(leftToPay(1234, [cash(600), card(100)])).toBe(534);
+    expect(leftToPay(1234, [cash(2000)])).toBe(0);
+    expect(() => leftToPay(1.5, [])).toThrow();
+    expect(() => leftToPay(100, [cash(1.5)])).toThrow();
+  });
+  it("isCashPart: above zero, below the cash due, in coins when the shop rounds", () => {
+    expect(isCashPart(600, 1234)).toBe(true);
+    expect(isCashPart(0, 1234)).toBe(false);
+    expect(isCashPart(601, 1234)).toBe(false);
+    expect(isCashPart(601, 1234, false)).toBe(true);
+    expect(isCashPart(1235, 1234)).toBe(false); // that is all of it, not a part
+    expect(isCashPart(1234, 1234, false)).toBe(false);
+  });
+  it("halfOf", () => {
+    expect(halfOf(1234, false)).toBe(617);
+    expect(halfOf(1234, true)).toBe(615);
+    expect(halfOf(1234, true, false)).toBe(617);
+    expect(halfOf(1235, false)).toBe(618);
+  });
+  it("any cash part, then a card for the rest, settles exactly with no rounding or change", () => {
+    for (let total = 6; total < 3000; total += 7)
+      for (const part of [5, 10, halfOf(total, true)]) {
+        if (!isCashPart(part, total)) continue;
+        const rest = leftToPay(total, [cash(part)]);
+        expect(settleTenders(total, [cash(part), card(rest)])).toMatchObject({
+          ok: true,
+          rounding: 0,
+          change: 0,
+          amountDue: total,
+          balance: 0,
+        });
+      }
   });
 });

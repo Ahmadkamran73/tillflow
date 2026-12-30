@@ -1,4 +1,4 @@
-import { assertInt, cashRound } from "./vat";
+import { apportion, assertInt, cashRound } from "./vat";
 
 export type TenderMethod = "cash" | "card" | "cheque";
 
@@ -124,4 +124,31 @@ export function defaultNonCashAmount(total: number, tenders: readonly TenderLine
     0,
   );
   return Math.max(total - taken, 0);
+}
+
+/** What is still to be settled when cash may already have paid a part: the total less every tender. */
+export function leftToPay(total: number, tenders: readonly TenderLine[]): number {
+  assertInt(total, "total");
+  return Math.max(
+    tenders.reduce((left, t) => left - assertInt(t.amount, "amount"), total),
+    0,
+  );
+}
+
+/**
+ * True when `amount` can be taken in cash as one part of a split, with the rest paid another way:
+ * above zero, below the cash due for what is left, and payable in coins when the shop rounds to 5c
+ * (so the part itself never needs rounding or change).
+ */
+export function isCashPart(amount: number, left: number, roundCash = true): boolean {
+  assertInt(amount, "amount");
+  return (
+    amount > 0 && amount < cashDueOf(left, roundCash) && cashDueOf(amount, roundCash) === amount
+  );
+}
+
+/** Half of what is left, for a split down the middle; in cash, an amount payable in coins. */
+export function halfOf(left: number, inCash: boolean, roundCash = true): number {
+  const half = apportion(left, [1, 1])[0]!;
+  return inCash ? cashDueOf(half, roundCash) : half;
 }

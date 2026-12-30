@@ -1,8 +1,10 @@
 import { t } from "@/lib/i18n";
 import { formatCents, refundTotals } from "@/lib/money";
 import type { LocalRefund } from "./db";
+import { BARCODE_MARK } from "./print/escpos";
 import type { ReceiptHeader } from "./receipt";
 import { refundReceiptNo } from "./refund";
+import { refundCode } from "./sale-code";
 
 export type RefundReceipt = {
   kind: LocalRefund["kind"];
@@ -37,6 +39,8 @@ export type RefundReceipt = {
     reference?: string;
   }[];
   footer: string | null;
+  /** The refund's own unique code, printed as a barcode like the one on the sale receipt. */
+  code: string;
 };
 
 /**
@@ -106,6 +110,7 @@ export function buildRefundReceipt(args: {
       ...(l.reference ? { reference: l.reference } : {}),
     })),
     footer: header.receiptFooter,
+    code: refundCode(refund.id),
   };
 }
 
@@ -157,7 +162,7 @@ export function refundReceiptText(r: RefundReceipt, cols: 32 | 42 | 48): string[
   rule();
   row(t("refundReceipt.total").toUpperCase(), `-${formatCents(r.totalCents)}`);
   if (r.creditCents > 0) row(t("refundReceipt.credit"), formatCents(r.creditCents));
-  if (r.roundingCents !== 0) row(t("refundReceipt.rounding"), formatCents(r.roundingCents));
+  if (r.roundingCents !== 0) row(t("refundReceipt.rounding"), formatCents(-r.roundingCents));
   if (r.legs.length > 0) {
     out.push(t("refundReceipt.refundedTo"));
     for (const l of r.legs) {
@@ -178,5 +183,6 @@ export function refundReceiptText(r: RefundReceipt, cols: 32 | 42 | 48): string[
     rule();
     r.footer.split("\n").forEach((f) => wrap(f));
   }
+  out.push(BARCODE_MARK + r.code);
   return out;
 }

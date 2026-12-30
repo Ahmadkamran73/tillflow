@@ -8,7 +8,7 @@ export type NavItem = { href: string; label: string; match?: string[] };
 /**
  * A list of links that marks the current page: aria-current plus a visual cue that is not colour
  * alone (a tick and a filled pill). A link is current on its own path or below it, or on any of its
- * `match` paths (so /superadmin/orgs/<id> keeps "Businesses" current while /superadmin/billing does not).
+ * `match` paths (an empty `match` means its own path only).
  */
 export function NavLinks({ items, variant }: { items: NavItem[]; variant: "header" | "pills" }) {
   const pathname = usePathname();

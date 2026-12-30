@@ -20,6 +20,7 @@ import {
 import { buildRefundReceipt, refundReceiptText } from "@/lib/register/refund-receipt";
 import { buildReceipt, receiptLabels, receiptText } from "@/lib/register/receipt";
 import { BARCODE_MARK, encodeEscpos } from "@/lib/register/print/escpos";
+import { refundCode, refundIdOfCode } from "@/lib/register/sale-code";
 import { completeSale } from "@/lib/register/sale";
 import { drainOutbox, pendingSales, sendableRefunds, sendableSales } from "@/lib/sync/outbox";
 import { buildSaleRecord } from "@/lib/sync/sale-record";
@@ -761,7 +762,13 @@ describe("receipts", () => {
       vat: [{ rateBp: 2300, vatCents: pricedRefund.lines[0]!.vat }],
     });
     expect(receipt.reason).toContain("Bottle leaked");
-    const text = refundReceiptText(receipt, 42);
+    // The slip ends with its own barcode: the refund's, not the sale's.
+    expect(receipt.code).toBe(refundCode(refund.id));
+    expect(refundIdOfCode(receipt.code)).toBe(refund.id);
+    expect(saleIdOfCode(receipt.code)).toBeNull();
+    expect(refundIdOfCode(saleCode(refund.id))).toBeNull();
+    expect(refundReceiptText(receipt, 42).at(-1)).toBe(BARCODE_MARK + receipt.code);
+    const text = refundReceiptText(receipt, 42).slice(0, -1);
     expect(text.every((l) => l.length <= 42)).toBe(true);
     const joined = text.join("\n");
     expect(joined).toContain("REFUND");
@@ -772,7 +779,11 @@ describe("receipts", () => {
     expect(joined).toContain("RFD 77");
     expect(joined).toContain("VAT 23%");
     // thirty-two columns still fit
-    expect(refundReceiptText(receipt, 32).every((l) => l.length <= 32)).toBe(true);
+    expect(
+      refundReceiptText(receipt, 32)
+        .slice(0, -1)
+        .every((l) => l.length <= 32),
+    ).toBe(true);
   });
 
   it("labels a void and an exchange, shows the credit and the cash rounding", async () => {
@@ -804,7 +815,7 @@ describe("receipts", () => {
       42,
     ).join("\n");
     expect(voided).toContain("VOID");
-    expect(voided).toContain("Rounding");
+    expect(voided).toMatch(/Rounding +-€0\.02/); // more cash given back: same sign as the refund
     const exchanged = refundReceiptText(
       buildRefundReceipt({ refund: await make("exchange"), registerName: "Till 1", header }),
       42,

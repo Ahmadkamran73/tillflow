@@ -26,11 +26,9 @@ export default function SuperadminLayout({ children }: { children: React.ReactNo
           <NavLinks
             variant="header"
             items={[
-              {
-                href: "/superadmin",
-                label: t("superadmin.nav.orgs"),
-                match: ["/superadmin/orgs"],
-              },
+              // No `match`: every other page is below /superadmin, so this one is current only on itself.
+              { href: "/superadmin", label: t("superadmin.nav.dashboard"), match: [] },
+              { href: "/superadmin/orgs", label: t("superadmin.nav.orgs") },
               { href: "/superadmin/billing", label: t("superadmin.nav.billing") },
               { href: "/superadmin/settings", label: t("superadmin.nav.settings") },
             ]}

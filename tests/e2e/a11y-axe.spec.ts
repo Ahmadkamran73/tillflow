@@ -295,6 +295,7 @@ test.describe("billing", () => {
     try {
       for (const path of [
         "/superadmin",
+        "/superadmin/orgs",
         `/superadmin/orgs/${orgId}`,
         "/superadmin/billing",
         "/superadmin/billing?filter=outstanding",

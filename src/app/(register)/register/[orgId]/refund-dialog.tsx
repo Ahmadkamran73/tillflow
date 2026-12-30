@@ -33,6 +33,7 @@ import {
   pendingRefunds,
   recentLocalSales,
   refundsOfSale,
+  refundIdOfCode,
   saleIdOfCode,
 } from "@/lib/register/refund";
 import { receiptNo } from "@/lib/register/sale";
@@ -124,7 +125,7 @@ const methodOptions = (options: TenderOption[], method: TenderOption["method"]) 
 
 /**
  * Refund or void a sale (docs/specs/refunds.md). Find the sale (scan the receipt, pick a recent
- * one, type its number or a serial), choose the lines and a reason, choose how the money goes back
+ * one, or type its number), choose the lines and a reason, choose how the money goes back
  * (each method up to what it took), and a manager approves when it is above the shop's limit or is
  * a void. Everything is saved on the device first and synced like a sale; the original sale is
  * never edited. All amounts come from the money library; the server recomputes them.
@@ -186,7 +187,6 @@ export function RefundDialog({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [numberText, setNumberText] = useState("");
-  const [serialText, setSerialText] = useState("");
 
   const [qtys, setQtys] = useState<Record<number, number>>({});
   /** Typed quantities that are not a whole number up to what is left, by line. */
@@ -256,12 +256,7 @@ export function RefundDialog({
   }, [db, localDetail]);
 
   const search = useCallback(
-    async (
-      q:
-        | { by: "id"; id: string }
-        | { by: "receipt"; seq: number }
-        | { by: "serial"; serial: string },
-    ) => {
+    async (q: { by: "id"; id: string } | { by: "receipt"; seq: number }) => {
       setBusy(true);
       setMessage(t("refund.searching"));
       const results = new Map<string, SaleDetail>();
@@ -302,11 +297,21 @@ export function RefundDialog({
   // A code scanned while this window is open, or handed in from the main screen.
   const onCode = useCallback(
     (code: string) => {
+      setMessage(""); // so the same answer to a second scan is read out again
       const id = saleIdOfCode(code);
-      if (id) void search({ by: "id", id });
-      else setMessage(t("refund.notFound"));
+      if (id) return void search({ by: "id", id });
+      // A refund slip scanned here leads back to the sale it belongs to, when this till made it.
+      const refundId = refundIdOfCode(code);
+      if (!refundId) return setMessage(t("refund.notFound"));
+      void db.refunds.get(refundId).then(
+        (r) => {
+          if (r) void search({ by: "id", id: r.originalSaleId });
+          else setMessage(t("refund.slipScanned"));
+        },
+        () => setMessage(t("refund.notFound")),
+      );
     },
-    [search],
+    [db, search],
   );
   useScanner(onCode, step === "find" && !busy);
   useEffect(() => {
@@ -612,7 +617,7 @@ export function RefundDialog({
   if (step === "find") {
     const receiptSeq = /^\d{1,8}$/.test(numberText.trim()) ? Number(numberText.trim()) : null;
     return (
-      <Modal title={t("refund.findTitle")} description={t("refund.scanHint")} onClose={onClose}>
+      <Modal title={t("refund.findTitle")} onClose={onClose}>
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <ScanLineIcon aria-hidden className="size-5 shrink-0" />
           {t("refund.scanHint")}
@@ -642,29 +647,6 @@ export function RefundDialog({
         <p id="refund-number-hint" className="text-muted-foreground -mt-2 text-xs">
           {t("refund.receiptNumberHint")}
         </p>
-        {register.serialPrompt && (
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (serialText.trim().length >= 3)
-                void search({ by: "serial", serial: serialText.trim() });
-            }}
-          >
-            <label className="flex flex-1 flex-col gap-1 text-sm font-medium">
-              {t("refund.serial")}
-              <Input
-                autoComplete="off"
-                value={serialText}
-                onChange={(e) => setSerialText(e.target.value)}
-                className="h-12 text-base"
-              />
-            </label>
-            <Button type="submit" size="touch" disabled={busy || serialText.trim().length < 3}>
-              {t("refund.find")}
-            </Button>
-          </form>
-        )}
         <p role="status" className="min-h-6 text-sm">
           {message}
         </p>
