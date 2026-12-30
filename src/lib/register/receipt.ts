@@ -21,7 +21,29 @@ export type ReceiptHeader = {
   eircode: string | null;
   receiptFooter: string | null;
   timezone: string;
+  /** False on a day the shop was not registered for VAT: a document of that day shows no VAT. */
+  vatRegistered?: boolean;
 };
+
+/** The address as printed, one entry per line. */
+export const addressLines = (h: Pick<ReceiptHeader, "address" | "eircode">) =>
+  [...(h.address ?? "").split("\n"), h.eircode ?? ""].map((s) => s.trim()).filter(Boolean);
+
+/** Centred text, wrapped at spaces so a long address is never cut off. */
+export function centred(text: string, cols: number): string[] {
+  const rows: string[] = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const last = rows.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= cols)
+      rows[rows.length - 1] = `${last} ${word}`;
+    else rows.push(...(word.match(new RegExp(`.{1,${cols}}`, "g")) ?? []));
+  }
+  return rows.map((r) => r.padStart((cols + r.length) >> 1));
+}
+
+/** Leaves VAT off a document of an unregistered shop; one that did charge VAT always shows it. */
+export const showsVat = (header: ReceiptHeader, rates: readonly { rateBp: number }[]) =>
+  header.vatRegistered !== false || rates.some((r) => r.rateBp > 0);
 
 export type Receipt = {
   kind: "receipt" | "vat_invoice";
@@ -47,6 +69,7 @@ export type Receipt = {
     warrantyEnds?: string;
   }[];
   deposits: { name: string; cents: number }[];
+  /** By rate; empty when the shop is not registered for VAT, and then no VAT is printed at all. */
   vat: { rateBp: number; netCents: number; vatCents: number; grossCents: number }[];
   totalCents: number;
   roundingCents: number;
@@ -118,7 +141,8 @@ export function buildReceipt(args: {
   if (!settlement.ok) throw new RangeError(`payments do not settle the sale: ${settlement.error}`);
   const when = new Date(sale.completedAt);
   const saleDay = localDate(when, header.timezone);
-  const isInvoice = !!args.asInvoice && !!sale.invoice;
+  const withVat = showsVat(header, basket.vatByRate);
+  const isInvoice = !!args.asInvoice && !!sale.invoice && withVat;
 
   const itemLines = sale.cart.lines.map((l, i) => {
     const at = priced.itemIndex[i]!;
@@ -177,12 +201,12 @@ export function buildReceipt(args: {
     dateTime: formatShopDateTime(when, header.timezone),
     business: {
       name: header.legalName || header.name,
-      vatNumber: header.vatNumber,
-      address: [header.address, header.eircode].filter((s): s is string => !!s),
+      vatNumber: withVat ? header.vatNumber : null,
+      address: addressLines(header),
     },
     lines,
     deposits,
-    vat: basket.vatByRate.map((r) => ({
+    vat: (withVat ? basket.vatByRate : []).map((r) => ({
       rateBp: r.rateBp,
       netCents: r.net,
       vatCents: r.vat,
@@ -211,8 +235,7 @@ export function buildReceipt(args: {
  */
 export function giftReceiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabels): string[] {
   const out: string[] = [];
-  const centre = (s: string) =>
-    out.push(s.length >= cols ? s.slice(0, cols) : s.padStart((cols + s.length) >> 1));
+  const centre = (s: string) => out.push(...centred(s, cols));
   const rule = () => out.push("-".repeat(cols));
   centre(r.business.name);
   r.business.address.forEach((a) => centre(a));
@@ -257,8 +280,7 @@ export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabel
     out.push(`${left.length > room ? left.slice(0, room) : left.padEnd(room)} ${right}`);
   };
   const rule = () => out.push("-".repeat(cols));
-  const centre = (s: string) =>
-    out.push(s.length >= cols ? s.slice(0, cols) : s.padStart((cols + s.length) >> 1));
+  const centre = (s: string) => out.push(...centred(s, cols));
 
   centre(r.business.name);
   r.business.address.forEach((a) => centre(a));
@@ -301,7 +323,7 @@ export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabel
     if (p.reference) wrap(`${labels.reference} ${p.reference}`, "  ");
   }
   if (r.changeCents > 0) row(labels.change, formatCents(r.changeCents));
-  rule();
+  if (r.vat.length > 0) rule();
   for (const v of r.vat)
     row(
       `${labels.vat} ${ratePercent(v.rateBp)} (${labels.net} ${formatCents(v.netCents)})`,

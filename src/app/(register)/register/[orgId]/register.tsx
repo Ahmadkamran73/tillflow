@@ -38,6 +38,7 @@ import {
   formatCents,
   localDate,
   settleTenders,
+  vatRegisteredOn,
   type Discount,
 } from "@/lib/money";
 import {
@@ -495,6 +496,7 @@ export function Register({ orgId }: { orgId: string }) {
     }
   }, [cart, ctx]);
   const priced = pricing && pricing !== "error" ? pricing.priced : null;
+  const vatShown = !!ctx && vatRegisteredOn(ctx.rates, ctx.country, ctx.date);
   const stripped = pricing && pricing !== "error" ? pricing.stripped : false;
 
   // `n` makes the same text twice in a row a new message, so it is announced again.
@@ -619,13 +621,20 @@ export function Register({ orgId }: { orgId: string }) {
       date: localDate(new Date(sale.completedAt), data!.org!.timezone),
     });
 
+  /** The shop's header for a document of `at`: VAT is left off if it was not registered that day. */
+  const headerAt = (at: string) => {
+    const org = data!.org!;
+    const day = localDate(new Date(at), org.timezone);
+    return { ...org, vatRegistered: vatRegisteredOn(data!.taxRates, org.country, day) };
+  };
+
   function receiptOf(sale: LocalSale, asInvoice = false) {
     if (!ctx || !data?.org || !preset) return null;
     return buildReceipt({
       sale,
       priced: priceSale(sale),
       registerName: tillName(sale.registerId),
-      header: data.org,
+      header: headerAt(sale.completedAt),
       options: preset.receipt,
       asInvoice,
     });
@@ -798,7 +807,7 @@ export function Register({ orgId }: { orgId: string }) {
     const receipt = buildRefundReceipt({
       refund,
       registerName: tillName(refund.registerId),
-      header: data.org,
+      header: headerAt(refund.completedAt),
     });
     const lines = refundReceiptText(receipt, printer.cols);
     const result = await printLines(printer, lines, kick, data.logo);
@@ -1669,8 +1678,8 @@ export function Register({ orgId }: { orgId: string }) {
                   ...stationSetup,
                   printers: { ...stationSetup.printers, [station]: p },
                 };
-                if (db) await saveStations(db, next);
                 setStationSetup(next);
+                if (db) await saveStations(db, next);
                 setDialogStatus({ text: "", n: 0 });
                 setDialog({ kind: "stations" });
                 return;
@@ -1699,8 +1708,9 @@ export function Register({ orgId }: { orgId: string }) {
             value={stationSetup}
             categories={data?.categories ?? []}
             onChange={async (next) => {
-              if (db) await saveStations(db, next);
+              // On screen first: a second change made while this one is saving builds on it.
               setStationSetup(next);
+              if (db) await saveStations(db, next);
             }}
             onSetUp={(station) => setDialog({ kind: "printer", station })}
             onClose={close}
@@ -1835,7 +1845,7 @@ export function Register({ orgId }: { orgId: string }) {
         const { sale } = dialog;
         return (
           <InvoiceDialog
-            shopHasVat={!!data?.org?.vatNumber}
+            shopHasVat={!!data?.org?.vatNumber && headerAt(sale.completedAt).vatRegistered}
             initial={sale.invoice}
             onClose={() => setDialog({ kind: "done", sale, status: "" })}
             onDone={async (invoice: InvoiceInput) => {
@@ -2440,7 +2450,7 @@ export function Register({ orgId }: { orgId: string }) {
                 </p>
               )}
               <dl className="flex flex-col gap-1 text-sm tabular-nums">
-                {priced?.basket.vatByRate.map((r) => (
+                {(vatShown ? priced?.basket.vatByRate : undefined)?.map((r) => (
                   <div key={r.rateBp} className="text-muted-foreground flex justify-between">
                     <dt>
                       {t("register.vatIncluded")} {ratePercent(r.rateBp)}

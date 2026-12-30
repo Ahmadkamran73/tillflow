@@ -38,13 +38,47 @@ export async function getLocation(orgId: string) {
   return z.object({ id: uuid, timezone: z.string() }).parse(data);
 }
 
-/** Irish VAT rates, effective-dated (global reference data, readable by every member). */
-export async function getTaxRates(): Promise<RateRow[]> {
+/** What the shop's single location prints on receipts, for Settings > Business details. */
+export async function getPrintedDetails(orgId: string) {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
-    .from("tax_rates")
-    .select("country, code, rate_bp, valid_from, valid_to")
-    .eq("country", "IE");
+    .from("locations")
+    .select("timezone, address, eircode, receipt_footer")
+    .eq("org_id", orgId)
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = z
+    .object({
+      timezone: z.string(),
+      address: z.string().nullable(),
+      eircode: z.string().nullable(),
+      receipt_footer: z.string().nullable(),
+    })
+    .parse(data);
+  return {
+    timezone: row.timezone,
+    address: row.address,
+    eircode: row.eircode,
+    receiptFooter: row.receipt_footer,
+  };
+}
+
+/**
+ * The shop's VAT rates, effective-dated: the Irish rates, or 0% on the days it is not registered
+ * for VAT (public.org_tax_rates).
+ */
+export async function getTaxRates(orgId: string): Promise<RateRow[]> {
+  const supabase = await createSupabaseServerClient();
+  let { data, error } = await supabase.rpc("org_tax_rates", { p_org: orgId });
+  // The app can go live minutes before migration 0072 does: until then every shop is registered.
+  if (error?.code === "PGRST202") {
+    ({ data, error } = await supabase
+      .from("tax_rates")
+      .select("country, code, rate_bp, valid_from, valid_to")
+      .eq("country", "IE"));
+  }
   if (error) throw new Error("Could not load VAT rates");
   return z
     .array(

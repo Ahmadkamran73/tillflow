@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ReceiptDocument } from "@/components/receipt/receipt-document";
 import { createSupabaseServerClient, requireRole } from "@/lib/auth";
+import { getTaxRates } from "@/lib/catalog";
 import { t } from "@/lib/i18n";
+import { localDate, vatRegisteredOn } from "@/lib/money";
 import { getOrganisation } from "@/lib/org";
 import {
   storedLine,
@@ -39,7 +41,7 @@ export default async function SaleReceiptPage({
   if (sale.error) throw new Error("Could not load the sale");
   if (!sale.data) notFound();
 
-  const [org, lines, payments, register, location, refunds, logo] = await Promise.all([
+  const [org, lines, payments, register, location, refunds, logo, taxRates] = await Promise.all([
     getOrganisation(orgId),
     supabase
       .from("sale_lines")
@@ -74,6 +76,7 @@ export default async function SaleReceiptPage({
       .eq("org_id", orgId)
       .eq("original_sale_id", saleId),
     getLogo(supabase, orgId),
+    getTaxRates(orgId),
   ]);
   if (lines.error || payments.error || register.error || location.error || refunds.error) {
     throw new Error("Could not load the sale");
@@ -93,6 +96,11 @@ export default async function SaleReceiptPage({
       eircode: location.data.eircode as string | null,
       receiptFooter: location.data.receipt_footer as string | null,
       timezone: location.data.timezone as string,
+      vatRegistered: vatRegisteredOn(
+        taxRates,
+        "IE",
+        localDate(new Date(sale.data.completed_at as string), location.data.timezone as string),
+      ),
     },
   });
 

@@ -6,6 +6,7 @@ import { privacyEnIE } from "./privacy-en-IE";
 import { suppliersEnIE } from "./suppliers-en-IE";
 import { deviceEnIE } from "./device-en-IE";
 import { inventoryEnIE } from "./inventory-en-IE";
+import { detailsEnIE } from "./details-en-IE";
 import { logoEnIE } from "./logo-en-IE";
 import { refundsEnIE } from "./refunds-en-IE";
 import { registerEnIE } from "./register-en-IE";
@@ -144,7 +145,8 @@ export const enIE = {
   "onboarding.business": "Your business",
   "onboarding.name": "Business name",
   "onboarding.vat": "VAT number (optional)",
-  "onboarding.vatHint": "For example IE1234567T. Leave it blank if you are not VAT-registered.",
+  "onboarding.vatHint":
+    "For example IE1234567T. Not registered for VAT? Leave it blank, then turn VAT off in Settings > Business details.",
   "onboarding.type": "What kind of business is it?",
   "onboarding.typeHint":
     "This switches on the right product fields and till screens. You can change it later in Settings.",
@@ -189,6 +191,7 @@ export const enIE = {
   ...inventoryEnIE,
   ...tendersEnIE,
   ...logoEnIE,
+  ...detailsEnIE,
   ...refundsEnIE,
   ...customersEnIE,
   ...suppliersEnIE,

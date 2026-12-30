@@ -9,6 +9,7 @@ import { BusinessHeader, DocumentFooter, num, Row, VatTable, wide } from "./part
  * receipt (`ReceiptDocument`). Amounts come from the `RefundReceipt`; nothing is calculated here.
  */
 export function RefundDocument({ refund: r, logo }: { refund: RefundReceipt; logo?: string }) {
+  const withVat = r.vat.length > 0;
   const minus = (cents: number) => `-${formatCents(cents)}`;
   return (
     <div className="@container bg-white font-sans text-[13px] leading-snug text-black">
@@ -43,9 +44,11 @@ export function RefundDocument({ refund: r, logo }: { refund: RefundReceipt; log
               <th scope="col" className={`${num} ${wide}`}>
                 {t("receipt.qty")}
               </th>
-              <th scope="col" className={`${num} ${wide}`}>
-                {t("receipt.vatRate")}
-              </th>
+              {withVat && (
+                <th scope="col" className={`${num} ${wide}`}>
+                  {t("receipt.vatRate")}
+                </th>
+              )}
               <th scope="col" className={num}>
                 {t("receipt.amount")}
               </th>
@@ -64,11 +67,17 @@ export function RefundDocument({ refund: r, logo }: { refund: RefundReceipt; log
                   {/* A till roll has no room for the columns: the same facts go under the name. */}
                   <span className="block @lg:hidden">
                     {t("receipt.qty")} {l.qty}
-                    {l.rateBp !== null && `, ${t("receipt.vat")} ${ratePercent(l.rateBp)}`}
+                    {withVat &&
+                      l.rateBp !== null &&
+                      `, ${t("receipt.vat")} ${ratePercent(l.rateBp)}`}
                   </span>
                 </td>
                 <td className={`${num} ${wide}`}>{l.qty}</td>
-                <td className={`${num} ${wide}`}>{l.rateBp !== null && ratePercent(l.rateBp)}</td>
+                {withVat && (
+                  <td className={`${num} ${wide}`}>
+                    {l.rateBp === null ? "-" : ratePercent(l.rateBp)}
+                  </td>
+                )}
                 <td className={num}>{minus(l.totalCents)}</td>
               </tr>
             ))}
@@ -105,7 +114,7 @@ export function RefundDocument({ refund: r, logo }: { refund: RefundReceipt; log
           ))}
         </dl>
 
-        <VatTable rows={r.vat} sign="-" />
+        {withVat && <VatTable rows={r.vat} sign="-" />}
         <DocumentFooter footer={r.footer} code={r.code} />
       </div>
     </div>

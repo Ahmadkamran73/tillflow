@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { formatShopDateTime, type Receipt, type ReceiptHeader } from "./receipt";
+import {
+  addressLines,
+  formatShopDateTime,
+  showsVat,
+  type Receipt,
+  type ReceiptHeader,
+} from "./receipt";
 import { isServiceLine } from "@/lib/sync/refund-detail";
 import { t } from "@/lib/i18n";
 import { receiptNo } from "./sale";
@@ -103,6 +109,9 @@ export function storedReceipt(args: {
   }
   const highestFirst = (a: { rateBp: number }, b: { rateBp: number }) => b.rateBp - a.rateBp;
 
+  const rates = [...vat.values()].sort(highestFirst);
+  const withVat = showsVat(header, rates);
+
   return {
     kind: "receipt",
     takeAway: sale.mode === "take_away",
@@ -110,14 +119,14 @@ export function storedReceipt(args: {
     dateTime: formatShopDateTime(new Date(sale.completed_at), header.timezone),
     business: {
       name: header.legalName || header.name,
-      vatNumber: header.vatNumber,
-      address: [header.address, header.eircode].filter((s): s is string => !!s),
+      vatNumber: withVat ? header.vatNumber : null,
+      address: addressLines(header),
     },
     lines: [...lines, ...[...service.values()].sort(highestFirst)],
     deposits: args.lines
       .filter((l) => l.kind === "deposit")
       .map((l) => ({ name: l.name, cents: l.gross_cents })),
-    vat: [...vat.values()].sort(highestFirst),
+    vat: withVat ? rates : [],
     totalCents: sale.amount_due_cents - sale.cash_rounding_cents,
     roundingCents: sale.cash_rounding_cents,
     dueCents: sale.amount_due_cents,

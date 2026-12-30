@@ -147,6 +147,8 @@ export const catalogEnIE = {
   "vat.notConfirmed": "Not confirmed yet.",
   "vat.saved": "Thank you. Your confirmation is saved.",
   "vat.error": "We could not save your confirmation. Please try again.",
+  "vat.off":
+    "Your business is set as not registered for VAT, so no VAT is charged on sales. You can change this in Business details.",
   "vat.rateNote": "Rates are set by Tillflow from Revenue changes.",
   "modifiers.title": "Modifier groups",
   "modifiers.new": "New group",

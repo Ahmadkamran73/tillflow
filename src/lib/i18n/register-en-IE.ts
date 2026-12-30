@@ -161,7 +161,8 @@ export const registerEnIE = {
   "register.invoiceAddress": "Business address",
   "register.invoiceVat": "Customer VAT number",
   "register.invoiceVatBad": "Enter a VAT number like IE6388047V or DE123456789.",
-  "register.invoiceNeedsVat": "Add your VAT number in Settings before issuing VAT invoices.",
+  "register.invoiceNeedsVat":
+    "VAT invoices need your VAT number (Settings, Business details) and a sale made while registered for VAT.",
   "register.invoiceMake": "Print invoice",
   "register.invoiceRequired": "Fill in every field.",
   "register.required": "(required)",

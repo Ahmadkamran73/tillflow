@@ -43,6 +43,23 @@ export function findRateBp(
   return rows[0]!.rateBp;
 }
 
+/**
+ * Is the shop registered for VAT on `date`? The rates it is given are all 0% on the days it is not
+ * (app.org_tax_rates), so any rate above zero means it is.
+ */
+export const vatRegisteredOn = (
+  rates: readonly RateRow[],
+  country: string,
+  date: string,
+): boolean =>
+  rates.some(
+    (r) =>
+      r.country === country &&
+      r.rateBp > 0 &&
+      r.validFrom <= date &&
+      (r.validTo === null || date <= r.validTo),
+  );
+
 /** The calendar date of `instant` in `timeZone`, e.g. "Europe/Dublin" → "2026-07-01". */
 export function localDate(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", {

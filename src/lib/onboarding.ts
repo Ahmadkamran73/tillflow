@@ -31,7 +31,7 @@ export const irishVatNumber = z
   }, "Enter a valid Irish VAT number, e.g. IE1234567T.")
   .transform((v) => `IE${v}`);
 
-const optionalVat = z
+export const optionalVat = z
   .string()
   .trim()
   .max(30)

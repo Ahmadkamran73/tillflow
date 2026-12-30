@@ -2,11 +2,13 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -67,6 +69,25 @@ export const organisations = pgTable(
       sql`${t.vatNumber} is null or ${t.vatNumber} ~ '^IE([0-9]{7}[A-W][A-IW]?|[0-9][A-Z+*][0-9]{5}[A-W])$'`,
     ),
   ],
+);
+
+/**
+ * When a shop started or stopped being registered for VAT, by shop-local day. No row = registered.
+ * While not registered every rate is 0% for that shop (app.org_tax_rates); keeping the days means a
+ * sale is always priced with the status of its own day. Written only by public.set_business_details.
+ */
+export const vatStatusChanges = pgTable(
+  "vat_status_changes",
+  {
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organisations.id),
+    validFrom: date("valid_from").notNull(),
+    registered: boolean("registered").notNull(),
+    changedBy: uuid("changed_by").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.validFrom] })],
 );
 
 /**
@@ -215,7 +236,10 @@ export const registerApprovals = pgTable(
       columns: [t.orgId, t.registerId],
       foreignColumns: [registers.orgId, registers.id],
     }),
-    check("register_approvals_purpose", sql`${t.purpose} in ('discount', 'no_sale', 'refund', 'void_item')`),
+    check(
+      "register_approvals_purpose",
+      sql`${t.purpose} in ('discount', 'no_sale', 'refund', 'void_item')`,
+    ),
     check("register_approvals_max_cents", sql`${t.maxCents} is null or ${t.maxCents} >= 0`),
     index("register_approvals_org_register_idx").on(t.orgId, t.registerId, t.createdAt),
   ],
