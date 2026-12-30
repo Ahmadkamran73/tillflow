@@ -1678,8 +1678,8 @@ export function Register({ orgId }: { orgId: string }) {
                   ...stationSetup,
                   printers: { ...stationSetup.printers, [station]: p },
                 };
-                if (db) await saveStations(db, next);
                 setStationSetup(next);
+                if (db) await saveStations(db, next);
                 setDialogStatus({ text: "", n: 0 });
                 setDialog({ kind: "stations" });
                 return;
@@ -1708,8 +1708,9 @@ export function Register({ orgId }: { orgId: string }) {
             value={stationSetup}
             categories={data?.categories ?? []}
             onChange={async (next) => {
-              if (db) await saveStations(db, next);
+              // On screen first: a second change made while this one is saving builds on it.
               setStationSetup(next);
+              if (db) await saveStations(db, next);
             }}
             onSetUp={(station) => setDialog({ kind: "printer", station })}
             onClose={close}
