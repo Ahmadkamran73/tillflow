@@ -16,6 +16,7 @@ test.setTimeout(240_000);
 
 const PATHS = (orgId: string) => [
   "/superadmin",
+  "/superadmin/orgs",
   "/superadmin/billing",
   "/superadmin/settings",
   `/superadmin/orgs/${orgId}`,
@@ -90,8 +91,30 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
   const [user] = await sql`select id from auth.users where email = ${email}`;
   await sql`insert into platform_admins (user_id) values (${user!.id})`;
 
+  // Dashboard: cards, three charts with their numbers, the new business and its activity.
+  await page.goto("/superadmin");
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Businesses\s*\d.*New this month: \d/ }),
+  ).toBeVisible();
+  for (const name of [
+    "Sales per day, all shops",
+    "New businesses per week",
+    "Subscription money per month",
+  ]) {
+    await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+  }
+  await page.getByText("Show the numbers: New businesses per week").click();
+  await expect(page.getByRole("table", { name: "New businesses per week" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Newest businesses" }).getByRole("link", { name: bizName }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: `Signed up · ${bizName}` }),
+  ).toBeVisible();
+
   // Business list.
-  await page.goto(`/superadmin?q=${encodeURIComponent(bizName)}`);
+  await page.goto(`/superadmin/orgs?q=${encodeURIComponent(bizName)}`);
   await expect(page.getByRole("heading", { name: "Businesses", level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(/Businesses/);
   const row = page.getByRole("row").filter({ hasText: bizName });

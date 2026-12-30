@@ -27,7 +27,11 @@ Tillflow only records the tender. No card data ever reaches Tillflow.
   `cashShare + rounding`; `change = cash - (cashShare + rounding)`. This does not depend on the
   order tenders were taken (so the server can recompute it), a card-only sale is never rounded, and
   a cash-only sale gives the same numbers as before. A cash remainder of 1-2c rounds to a zero
-  cash amount, which is allowed. Cash comes last: it completes the sale.
+  cash amount, which is allowed. Cash that covers what is left completes the sale.
+- **Split payment** (button, 2026-12-30). Lets cash pay a part first (or in the middle): the part
+  must be below the cash due and, where the shop rounds, payable in coins (`isCashPart`), so it
+  never needs change; the rest goes on card or cheque to the cent. "Half" fills in half the total
+  (`halfOf`). Still at most one cash payment per sale.
 - **Card.** The amount defaults to the exact amount left; the cashier may lower it to split. After
   the shop's terminal approves, the cashier taps "Approved on terminal". Optional reference (the
   terminal receipt or approval code), at most 40 characters, letters, digits, space, `-` and `/`.

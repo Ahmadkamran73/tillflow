@@ -12,14 +12,15 @@ Every page and server action calls `requireSuperadmin()` itself (a layout is not
 
 ## Screens
 
-- `/superadmin`: businesses (search, 25 per page): account status, billing status, trial end, last payment, last sync (newest of last sale received and till last seen).
+- `/superadmin`: dashboard for all businesses together, from one function (`public.admin_dashboard`, `0070`): eight cards (businesses, trial, active, overdue, paused, money received this month, unpaid invoices, tills seen in 24 hours), three column charts (sales per day for 30 days, new businesses per week for 12 weeks, subscription money per month for 12 months, each with its numbers in a table), the 8 newest businesses and the last 10 account events of the past 90 days. Every open business is in exactly one of trial, active, overdue or paused. Shops' trading appears only as a count of sales over all shops. Businesses whose name starts with `QA Test` are left out and only counted (by name only, so an owner who renames a shop that way leaves these numbers, but not the business or billing lists). A business that asked to close counts as paused during its 30 days. Closed businesses are in no business or till card, but stay in sign-up history, past sales and invoice money. Sales come from `daily_sales_summary`, so they lag by a few minutes, and longer if the background jobs are stopped.
+- `/superadmin/orgs`: businesses (search, 25 per page): account status, billing status, trial end, last payment, last sync (newest of last sale received and till last seen).
 - `/superadmin/orgs/<id>`: usage counts (never rows), Extend trial (1 to 90 days, only while on trial), Pause, Unpause, with a required reason (5 to 300 characters, kept in the audit log; no customer details).
 - `/superadmin/orgs/<id>/view/{dashboard,sales,products,staff,shifts}`: read-only views. The admin never gets the owner's session and the tenant RLS helper is untouched; each page reads one `admin_view_*` function. A red banner sits in the layout. There is no form, button or action under it. Staff shows names, roles and kind only (no PIN hash, ids, emails); products show no cost prices; sales show no cashier or customer.
 - `/superadmin/billing`: unchanged behaviour (Mark as paid, unpause, bank statement matcher).
 
 ## Audit
 
-Every change and every per-business read writes an `audit_log` row against that business with `actor_user_id` = the admin: `superadmin.trial_extended` (old and new end, days, note), `superadmin.paused`, `billing.unpaused` (existing), `superadmin.viewed` (page name). The business list and the banner name lookup are not audited (rows belong to one business). Mark paid keeps its own `billing.marked_paid`.
+Every change and every per-business read writes an `audit_log` row against that business with `actor_user_id` = the admin: `superadmin.trial_extended` (old and new end, days, note), `superadmin.paused`, `billing.unpaused` (existing), `superadmin.viewed` (page name). The dashboard, the business list and the banner name lookup are not audited (rows belong to one business). Mark paid keeps its own `billing.marked_paid`.
 
 ## Decisions and limits
 

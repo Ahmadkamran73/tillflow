@@ -118,6 +118,55 @@ test("split card + cash: rounding only on the cash share, change only from cash"
   expect(rows[0]).toMatchObject({ amount_due_cents: 1235, cash_rounding_cents: 1 });
 });
 
+test("Split payment: half in cash first, the rest by card", async ({ page }) => {
+  const orgId = await setup(page, "splitcash");
+  await startPayment(page);
+  // Without the split a small cash amount is refused, and the message says where to go.
+  await choose(page, "Cash");
+  await page.getByRole("textbox", { name: /^Other amount/ }).fill("6");
+  await page.getByRole("button", { name: "Take cash" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "tap Split payment" })).toBeVisible();
+
+  await choose(page, "Split payment");
+  await choose(page, "Cash");
+  await page.getByRole("textbox", { name: /^Cash amount/ }).fill("6.01");
+  await page.getByRole("button", { name: "Take cash" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "pay in coins" })).toBeVisible();
+  await page.getByRole("button", { name: "Half: €6.15" }).click();
+  await page.getByRole("button", { name: "Take cash" }).click();
+  await expect(page.getByRole("button", { name: "Remove Cash €6.15" })).toBeVisible();
+  await expect(page.getByText("€6.19 still to pay.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cash", exact: true })).toHaveCount(0);
+
+  // Adding an item clears the payment, and the till says so.
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await tile(page).click();
+  await page.getByRole("button", { name: "Pay €24.68" }).first().click();
+  await expect(page.getByText(/so it was cleared: Cash €6\.15/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Remove one Tea bags" }).click();
+  await page.getByRole("button", { name: "Pay €12.34" }).first().click();
+  await choose(page, "Split payment");
+  await choose(page, "Cash");
+  await page.getByRole("textbox", { name: /^Cash amount/ }).fill("6.15");
+  await page.getByRole("button", { name: "Take cash" }).click();
+
+  await choose(page, "Card");
+  await expect(page.getByLabel("Card amount")).toHaveValue("6.19");
+  await page.getByRole("button", { name: "Approved on terminal" }).click();
+  await page.getByRole("button", { name: "Complete sale" }).click();
+  await expect(page.getByRole("heading", { name: "Sale complete" })).toBeVisible();
+  await expect(page.getByText("Change due: €0.00")).toBeVisible();
+
+  await waitForSales(orgId, 1);
+  const rows = await payments(orgId);
+  expect(rows.map((r) => [r.method, r.amount_cents, r.tendered_cents, r.change_cents])).toEqual([
+    ["card", 619, 619, 0],
+    ["cash", 615, 615, 0],
+  ]);
+  expect(rows[0]).toMatchObject({ amount_due_cents: 1234, cash_rounding_cents: 0 });
+});
+
 test("one sale split over debit card, credit card, cheque and cash; the cheque sale is refunded by cheque", async ({
   page,
 }) => {

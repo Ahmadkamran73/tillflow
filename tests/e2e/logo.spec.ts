@@ -97,6 +97,48 @@ test("a business logo: upload, saved receipt, printed offline, remove; other sho
     .poll(() => page.evaluate(() => (window as unknown as { prints: number }).prints))
     .toBe(1);
   await expect(page.locator("#print-receipt img")).toHaveAttribute("src", saved!);
+
+  // The refund slip has the same layout and logo, its own number and its own code.
+  const saleSlip = page.locator("#print-receipt");
+  const saleCode = /TF[0-9a-f]{32}/.exec((await saleSlip.textContent())!)![0];
+  await page.getByRole("button", { name: "New sale" }).click();
+  await page.getByRole("button", { name: "Refund", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/IMEI/)).toHaveCount(0);
+  await dialog
+    .getByRole("button", { name: /Till 1 · 000001/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Return one more Milk" }).click();
+  await dialog.getByLabel("Reason").selectOption("faulty");
+  await page.getByRole("button", { name: "Next: pay back" }).click();
+  await page.getByRole("button", { name: "Complete refund" }).click();
+  await expect(dialog.getByText("Give back €5.00")).toBeVisible();
+  await expect(saleSlip.locator("img")).toHaveAttribute("src", saved!);
+  await expect(saleSlip.locator("pre")).toHaveCount(0);
+  await expect(saleSlip).toContainText("Till 1 · R000001");
+  await expect(saleSlip).toContainText("Till 1 · 000001");
+  const refundCode = /TR[0-9a-f]{32}/.exec((await saleSlip.textContent())!)![0];
+  expect(refundCode.slice(2)).not.toBe(saleCode.slice(2));
+  await saleSlip.evaluate((el) => {
+    // For a look at the slip itself (test-results): the paper is hidden on screen.
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.removeAttribute("id");
+    copy.className = "";
+    copy.style.cssText =
+      "position:fixed;inset:0;z-index:99999;background:#fff;padding:24px;display:block";
+    copy.dataset.testid = "slip";
+    document.body.append(copy);
+  });
+  await page.getByTestId("slip").screenshot({ path: "test-results/refund-slip.png" });
+  await page.evaluate(() => document.querySelector("[data-testid=slip]")?.remove());
+  // Scanning the refund slip leads back to its sale.
+  await page.getByRole("button", { name: "Back to the till" }).click();
+  await page.keyboard.type(refundCode, { delay: 5 });
+  await page.keyboard.press("Enter");
+  await expect(
+    dialog.getByText("Everything on this sale has already been returned."),
+  ).toBeVisible();
   await page.context().setOffline(false);
 
   // The saved receipt shows it too.

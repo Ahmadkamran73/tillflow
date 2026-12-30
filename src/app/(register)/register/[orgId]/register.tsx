@@ -83,7 +83,7 @@ import {
 } from "@/lib/register/tabs";
 import { completeExchange } from "@/lib/register/refund";
 import { buildRefundReceipt, refundReceiptText } from "@/lib/register/refund-receipt";
-import { saleIdOfCode } from "@/lib/register/refund";
+import { refundIdOfCode, saleIdOfCode } from "@/lib/register/refund";
 import { toWireTender } from "@/lib/register/tender-input";
 import { checkPin, type ApprovalFor, type StaffMember } from "@/lib/register/staff";
 import type { InvoiceInput } from "@/lib/register/invoice";
@@ -565,8 +565,8 @@ export function Register({ orgId }: { orgId: string }) {
     async (code) => {
       if (!db) return;
       setQuery(""); // the code may also have been typed into the search box
-      // A receipt's own barcode starts a refund for that sale.
-      if (saleIdOfCode(code)) {
+      // A receipt's own barcode (or a refund slip's) starts a refund for that sale.
+      if (saleIdOfCode(code) || refundIdOfCode(code)) {
         setDialog({ kind: "refund", code });
         return;
       }
@@ -803,7 +803,7 @@ export function Register({ orgId }: { orgId: string }) {
     const lines = refundReceiptText(receipt, printer.cols);
     const result = await printLines(printer, lines, kick, data.logo);
     if (result === "printed") return t("refund.printed");
-    setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
+    setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines, refund: receipt }));
     return result === "failed" ? t("register.printFallback") : t("refund.printed");
   }
 
@@ -877,8 +877,16 @@ export function Register({ orgId }: { orgId: string }) {
             ...base,
           ]
         : base;
+    // Money taken before the cart changed is not carried over: say so, or it would vanish quietly.
+    const dropped =
+      saved && base.length === 0 ? saved.tenders.filter((x) => x.method !== "exchange") : [];
+    const warning = dropped.length
+      ? t("tender.cartChanged", {
+          payments: dropped.map((x) => `${x.label} ${formatCents(x.amountCents)}`).join(", "),
+        })
+      : "";
     setDraft(withCredit);
-    setDialog({ kind: "tender", hint });
+    setDialog({ kind: "tender", hint: [warning, hint].filter(Boolean).join(" ") || undefined });
   }
 
   // Held here, not in the payment window: the window can be rebuilt while a sale is being saved.
@@ -942,7 +950,13 @@ export function Register({ orgId }: { orgId: string }) {
       if (exchangeDraft) {
         // The refund of the returned goods and the sale that spends its credit are saved together.
         const both = await completeExchange(db, {
-          refund: { ...exchangeDraft.input, registerId: till.id, cashierUserId: cashier.userId },
+          refund: {
+            ...exchangeDraft.input,
+            registerId: till.id,
+            // Whoever finishes it is the cashier, so the proof of who is serving must be theirs too.
+            cashierUserId: cashier.userId,
+            servingToken: cashier.servingToken,
+          },
           sale: saleInput,
         });
         sale = both.sale;
@@ -1551,10 +1565,8 @@ export function Register({ orgId }: { orgId: string }) {
             onPrint={async () =>
               setDialog({
                 ...dialog,
-                status: await printRefund(
-                  dialog.refund,
-                  dialog.refund.legs.some((l) => l.method === "cash"),
-                ),
+                // A reprint never opens the drawer: that needs a manager (see openDrawer).
+                status: await printRefund(dialog.refund, false),
               })
             }
             onNewSale={() => {

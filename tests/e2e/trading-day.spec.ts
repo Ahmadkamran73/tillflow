@@ -2,7 +2,16 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { config } from "dotenv";
 import postgres from "postgres";
 import { buttonHydrated, hydrated } from "./helpers";
-import { byDim, euro, exact, expected, localParts, roundHalf, type Refund, type Sale } from "./day/ledger";
+import {
+  byDim,
+  euro,
+  exact,
+  expected,
+  localParts,
+  roundHalf,
+  type Refund,
+  type Sale,
+} from "./day/ledger";
 import {
   FLOAT,
   addMatrixProduct,
@@ -384,7 +393,7 @@ test("general store: barcode products, discount, deposit, 5c cash rounding, spli
 
 // ---------------------------------------------------------------- 2. electronics
 
-test("electronics: serial numbers at the till, lookup by IMEI for a refund, serials sold, brand report, Z and reports", async ({
+test("electronics: serial numbers at the till, refund by receipt number, serials sold, brand report, Z and reports", async ({
   page,
   browser,
 }) => {
@@ -429,10 +438,10 @@ test("electronics: serial numbers at the till, lookup by IMEI for a refund, seri
   await expect(page.getByText("Enter 4 to 40 letters, digits or dashes.")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
-  // The customer brings back the first phone: found by its IMEI.
+  // The customer brings back the first phone: found by its receipt number.
   await openRefund(page);
-  await dialog(page).getByLabel("Serial / IMEI").fill("IMEI-AAAA-0001");
-  await dialog(page).getByLabel("Serial / IMEI").press("Enter");
+  await dialog(page).getByLabel("Receipt number on this till").fill("1");
+  await dialog(page).getByLabel("Receipt number on this till").press("Enter");
   await dialog(page)
     .getByRole("list", { name: "Find the sale" })
     .getByRole("button")

@@ -72,7 +72,10 @@ export default async function SuperadminOrgPage({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <Link href="/superadmin" className="inline-flex min-h-12 items-center text-sm underline">
+        <Link
+          href="/superadmin/orgs"
+          className="inline-flex min-h-12 items-center text-sm underline"
+        >
           {t("superadmin.org.back")}
         </Link>
         <h1 className="text-title font-semibold tracking-tight">{u.name}</h1>

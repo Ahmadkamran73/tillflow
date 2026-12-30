@@ -24,7 +24,7 @@ const back = (id: string, result: string): never => redirect(`${page(id)}?result
 async function guard(id: unknown): Promise<string> {
   const parsed = orgId.safeParse(id);
   // A malformed id is a 404-style dead end, not an error page that confirms anything.
-  if (!parsed.success) redirect("/superadmin");
+  if (!parsed.success) redirect("/superadmin/orgs");
   const { user } = await requireSuperadmin(page(parsed.data));
   const limit = await rateLimit("superadmin", user.id);
   if (!limit.allowed) return back(parsed.data, "error");

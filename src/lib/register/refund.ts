@@ -10,7 +10,7 @@ import {
 import type { LocalRefund, LocalRefundLeg, LocalRefundLine, LocalSale, RegisterDb } from "./db";
 import type { Feed } from "./feed";
 import { completeSale } from "./sale";
-import { saleCode, saleIdOfCode } from "./sale-code";
+import { refundIdOfCode, saleCode, saleIdOfCode } from "./sale-code";
 import { availableOf, saleDetails, type SaleDetail } from "@/lib/sync/refund-detail";
 import type { PricedRefundLine } from "@/lib/sync/refund-price";
 import type { RefundKind, RefundReasonCode } from "@/lib/sync/refund-protocol";
@@ -364,4 +364,4 @@ export async function completeExchange(
   });
 }
 
-export { saleCode, saleIdOfCode };
+export { refundIdOfCode, saleCode, saleIdOfCode };

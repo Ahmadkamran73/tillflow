@@ -12,9 +12,12 @@ as credit towards a new sale). Money is integer cents; every amount goes through
 
 - **Find the sale.** Scan the barcode on the receipt (`TF` + the sale id, Code 128, printed by
   ESC/POS printers), pick from the 12 most recent sales on the till, type the receipt number
-  (this till's), or, in shops with serial prompts (electronics), type a serial / IMEI. The till
+  (this till's). The serial / IMEI search was taken off the till on 2026-12-30 (owner request);
+  serials are still recorded on sales and printed. Every refund slip has its own number
+  (`R000003`) and its own code (`TR` + the refund id): scanning it on the till that made it opens
+  its sale. Browser printing uses the same layout and logo as the sale receipt. The till
   holds its own sales for 30 days, so it can find them offline; another till's sale, an older sale,
-  or a serial on the server needs a connection (`GET /api/v1/register/sales/lookup`, paired
+  needs a connection (`GET /api/v1/register/sales/lookup`, paired
   device only, this shop only, no customer data, 30 lookups a minute).
 - **Choose lines and units.** Each sale line has `qty - already refunded` units left. A Re-turn
   deposit goes back with its item. Each line has a "put back in stock" switch (default on).
