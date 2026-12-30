@@ -13,7 +13,7 @@ export async function loadProductFormContext(orgId: string) {
   const wantsGroups = presets[org.businessType].productFields.includes("modifiers");
   const [categories, rates, groups] = await Promise.all([
     listCategories(orgId),
-    getTaxRates(),
+    getTaxRates(orgId),
     wantsGroups ? listModifierGroups(orgId) : Promise.resolve([]),
   ]);
   return {

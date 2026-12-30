@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { formatCents, refundTotals } from "@/lib/money";
 import type { LocalRefund } from "./db";
 import { BARCODE_MARK } from "./print/escpos";
-import type { ReceiptHeader } from "./receipt";
+import { addressLines, centred, showsVat, type ReceiptHeader } from "./receipt";
 import { refundReceiptNo } from "./refund";
 import { refundCode } from "./sale-code";
 
@@ -68,6 +68,7 @@ export function buildRefundReceipt(args: {
     items.map((l) => ({ rateBp: l.rateBp ?? 0, gross: l.grossCents, vat: l.vatCents })),
     refund.lines.filter((l) => l.kind === "deposit").map((l) => l.grossCents),
   );
+  const withVat = showsVat(header, totals.vatByRate);
   const reason = t(`refund.reason.${refund.reasonCode}`);
   return {
     kind: refund.kind,
@@ -76,8 +77,8 @@ export function buildRefundReceipt(args: {
     dateTime: fmt.format(new Date(refund.completedAt)).replace(",", ""),
     business: {
       name: header.legalName || header.name,
-      vatNumber: header.vatNumber,
-      address: [header.address, header.eircode].filter((s): s is string => !!s),
+      vatNumber: withVat ? header.vatNumber : null,
+      address: addressLines(header),
     },
     reason: refund.reasonNote ? `${reason}: ${refund.reasonNote}` : reason,
     lines: items.map((l) => ({
@@ -92,7 +93,7 @@ export function buildRefundReceipt(args: {
     deposits: refund.lines
       .filter((l) => l.kind === "deposit")
       .map((l) => ({ name: l.name, cents: l.grossCents })),
-    vat: totals.vatByRate.map((r) => ({
+    vat: (withVat ? totals.vatByRate : []).map((r) => ({
       rateBp: r.rateBp,
       netCents: r.net,
       vatCents: r.vat,
@@ -140,8 +141,7 @@ export function refundReceiptText(r: RefundReceipt, cols: 32 | 42 | 48): string[
     out.push(`${left.length > room ? left.slice(0, room) : left.padEnd(room)} ${right}`);
   };
   const rule = () => out.push("-".repeat(cols));
-  const centre = (s: string) =>
-    out.push(s.length >= cols ? s.slice(0, cols) : s.padStart((cols + s.length) >> 1));
+  const centre = (s: string) => out.push(...centred(s, cols));
 
   centre(r.business.name);
   r.business.address.forEach((a) => centre(a));
@@ -171,7 +171,7 @@ export function refundReceiptText(r: RefundReceipt, cols: 32 | 42 | 48): string[
       if (l.reference) wrap(`${t("receipt.reference")} ${l.reference}`, "    ");
     }
   }
-  rule();
+  if (r.vat.length > 0) rule();
   // VAT reversed at the original rates: the same rates the sale was rung up at.
   for (const v of r.vat) {
     row(

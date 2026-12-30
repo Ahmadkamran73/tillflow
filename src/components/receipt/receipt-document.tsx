@@ -17,6 +17,7 @@ export function ReceiptDocument({
   logo?: string | null;
 }) {
   const invoice = r.kind === "vat_invoice";
+  const withVat = r.vat.length > 0;
   return (
     <div className="@container bg-white font-sans text-[13px] leading-snug text-black">
       <div className="flex flex-col gap-4">
@@ -64,9 +65,11 @@ export function ReceiptDocument({
               <th scope="col" className={`${num} ${wide}`}>
                 {t("receipt.unitPrice")}
               </th>
-              <th scope="col" className={`${num} ${wide}`}>
-                {t("receipt.vatRate")}
-              </th>
+              {withVat && (
+                <th scope="col" className={`${num} ${wide}`}>
+                  {t("receipt.vatRate")}
+                </th>
+              )}
               {invoice && (
                 <>
                   <th scope="col" className={`${num} ${wide}`}>
@@ -104,14 +107,15 @@ export function ReceiptDocument({
                   )}
                   {/* A till roll has no room for the columns: the same facts go under the name. */}
                   <span className="block @lg:hidden">
-                    {l.qty} x {formatCents(l.unitCents)}, {t("receipt.vat")} {ratePercent(l.rateBp)}
+                    {l.qty} x {formatCents(l.unitCents)}
+                    {withVat && `, ${t("receipt.vat")} ${ratePercent(l.rateBp)}`}
                     {invoice &&
                       ` (${t("receipt.net")} ${formatCents(l.netCents)}, ${t("receipt.vat")} ${formatCents(l.vatCents)})`}
                   </span>
                 </td>
                 <td className={`${num} ${wide}`}>{l.qty}</td>
                 <td className={`${num} ${wide}`}>{formatCents(l.unitCents)}</td>
-                <td className={`${num} ${wide}`}>{ratePercent(l.rateBp)}</td>
+                {withVat && <td className={`${num} ${wide}`}>{ratePercent(l.rateBp)}</td>}
                 {invoice && (
                   <>
                     <td className={`${num} ${wide}`}>{formatCents(l.netCents)}</td>
@@ -155,7 +159,7 @@ export function ReceiptDocument({
           )}
         </dl>
 
-        <VatTable rows={r.vat} />
+        {withVat && <VatTable rows={r.vat} />}
         <DocumentFooter footer={r.footer} code={r.code} />
       </div>
     </div>

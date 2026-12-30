@@ -1,5 +1,6 @@
 import { FocusMessage } from "@/components/back-office/focus-message";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,7 @@ import {
 import { requireRole } from "@/lib/auth";
 import { getLocation, getTaxRates } from "@/lib/catalog";
 import { t } from "@/lib/i18n";
-import { findRateBp, localDate, TAX_CATEGORIES } from "@/lib/money";
+import { findRateBp, localDate, TAX_CATEGORIES, vatRegisteredOn } from "@/lib/money";
 import { getOrganisation } from "@/lib/org";
 import { confirmVatRatesAction } from "@/lib/org-actions";
 
@@ -33,8 +34,21 @@ export default async function VatRatesPage({
   if (!org || !location) notFound();
   const { result } = await searchParams;
 
-  const rates = await getTaxRates();
+  const rates = await getTaxRates(orgId);
   const today = localDate(new Date(), location.timezone);
+  if (!vatRegisteredOn(rates, "IE", today))
+    return (
+      <section className="flex max-w-3xl flex-col gap-4">
+        <h1 className="text-title font-semibold tracking-tight">{t("settings.vat")}</h1>
+        <p className="max-w-prose rounded-lg border p-3">{t("vat.off")}</p>
+        <Link
+          href={`/o/${orgId}/settings/details`}
+          className="inline-flex min-h-12 items-center self-start underline"
+        >
+          {t("details.title")}
+        </Link>
+      </section>
+    );
   const rows = TAX_CATEGORIES.flatMap((code) => {
     try {
       return [{ code, bp: findRateBp(rates, "IE", code, today) }];

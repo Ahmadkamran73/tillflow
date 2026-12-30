@@ -260,6 +260,13 @@
       "when": 1798540632930,
       "tag": "0068_organisation_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798630580570,
+      "tag": "0071_vat_status_changes",
+      "breakpoints": true
     }
   ]
 }

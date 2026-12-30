@@ -110,7 +110,7 @@ export async function syncSalesFromSession(
 ): Promise<SyncResult[]> {
   const [location, taxRates, org] = await Promise.all([
     getLocation(ctx.orgId),
-    getTaxRates(),
+    getTaxRates(ctx.orgId),
     getOrganisation(ctx.orgId),
   ]);
   if (!location || !org) throw new Error("Shop has no location");

@@ -6,7 +6,7 @@ import { parseFeedMeta, parseTenderMeta, mapTaxRates } from "@/lib/device/meta";
 import { deviceFeedMeta, deviceSaleCatalogAsOf, deviceTenderTypes } from "@/lib/device/service";
 import { sendTemplate } from "@/lib/email/send";
 import { rateLimit } from "@/lib/rate-limit";
-import { serviceChargeWithin, settleTenders } from "@/lib/money";
+import { localDate, serviceChargeWithin, settleTenders, vatRegisteredOn } from "@/lib/money";
 import { priceRows } from "@/lib/register/price-server";
 import { buildReceipt, receiptLabels, receiptText } from "@/lib/register/receipt";
 import { emailReceiptInput, SaleError } from "@/lib/register/sale-input";
@@ -112,6 +112,11 @@ export async function emailReceipt(orgId: string, raw: unknown): Promise<EmailRe
       eircode: location.eircode,
       receiptFooter: location.receipt_footer,
       timezone: location.timezone,
+      vatRegistered: vatRegisteredOn(
+        mapTaxRates(meta.tax_rates),
+        "IE",
+        localDate(new Date(data.completedAt), location.timezone),
+      ),
     },
     options: presets[meta.org.business_type].receipt,
     asInvoice: !!data.invoice,
@@ -124,8 +129,8 @@ export async function emailReceipt(orgId: string, raw: unknown): Promise<EmailRe
     fromName: org.name,
     props: {
       text,
-      vatInvoice: !!data.invoice,
-      subject: data.invoice ? "Your VAT invoice" : "Your receipt",
+      vatInvoice: receipt.kind === "vat_invoice",
+      subject: receipt.kind === "vat_invoice" ? "Your VAT invoice" : "Your receipt",
     },
   });
   return result === "sent" ? { ok: true } : { ok: false, reason: "failed" };

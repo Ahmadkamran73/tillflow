@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TAX_CATEGORIES, categoryFor, findRateBp, localDate } from "@/lib/money";
+import { TAX_CATEGORIES, categoryFor, findRateBp, localDate, vatRegisteredOn } from "@/lib/money";
 import { IRISH_RATES } from "./irish-rates";
 
 describe("seeded Irish rates", () => {
@@ -74,5 +74,29 @@ describe("categoryFor", () => {
     expect(() => categoryFor({ taxCategory: "CATERING" }, "take_away")).toThrow(
       /takeawayTaxCategory/,
     );
+  });
+});
+
+describe("vatRegisteredOn", () => {
+  const row = (rateBp: number, validFrom: string, validTo: string | null, country = "IE") => ({
+    country,
+    code: "STANDARD",
+    rateBp,
+    validFrom,
+    validTo,
+  });
+  // Registered to 9 October, not registered from the 10th.
+  const rates = [row(2300, "2024-01-01", "2026-10-09"), row(0, "2026-10-10", null)];
+  it.each([
+    ["2023-12-31", false],
+    ["2024-01-01", true],
+    ["2026-10-09", true],
+    ["2026-10-10", false],
+  ])("on %s: %s", (day, expected) => {
+    expect(vatRegisteredOn(rates, "IE", day)).toBe(expected);
+  });
+  it("looks at the shop's own country, and an open-ended rate counts", () => {
+    expect(vatRegisteredOn([row(2300, "2024-01-01", null, "FR")], "IE", "2026-01-01")).toBe(false);
+    expect(vatRegisteredOn([row(2300, "2024-01-01", null)], "IE", "2026-01-01")).toBe(true);
   });
 });

@@ -50,7 +50,8 @@ export const reportsEnIE = {
   "report.salesByHour": "Sales by hour",
   "report.salesByHour.blurb": "When the shop is busy, by hour of the day.",
   "report.vat": "VAT by rate",
-  "report.vat.blurb": "Net, VAT and gross for each rate, less refunds. For your VAT3.",
+  "report.vat.blurb":
+    "Net, VAT and gross for each rate, less refunds. For your VAT3. Sales on days your business was not registered for VAT are in the 0% row.",
   "report.payments": "Payments by type",
   "report.payments.blurb": "Cash, card and other payments taken and paid back.",
   "report.tips": "Tips",
