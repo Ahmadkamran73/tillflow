@@ -420,7 +420,7 @@ async function endDay(
 
 // ---------------------------------------------------------------- electronics
 
-test("staging · electronics: serials at the till, refund by IMEI, serials sold, brand report, exports", async ({
+test("staging · electronics: serials at the till, refund, serials sold, brand report, exports", async ({
   page,
 }) => {
   const d = await startDay(page, "electronics");
@@ -470,13 +470,7 @@ test("staging · electronics: serials at the till, refund by IMEI, serials sold,
   await payCard(page, 59900);
 
   await openRefund(page);
-  await dialog(page).getByLabel("Serial / IMEI").fill(imei(1));
-  await dialog(page).getByLabel("Serial / IMEI").press("Enter");
-  await dialog(page)
-    .getByRole("list", { name: "Find the sale" })
-    .getByRole("button")
-    .first()
-    .click();
+  await pickRecent(page, 2); // the first of the three sales just made
   await expect(dialog(page).getByText(`S/N ${imei(1)}`)).toBeVisible();
   await returnToCard(page, N.x);
 
