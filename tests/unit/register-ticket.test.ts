@@ -6,7 +6,8 @@ import {
   ORDER_NAME_MAX,
   type CartLine,
 } from "@/lib/register/cart";
-import { allergenListLines, buildTickets, wrapText } from "@/lib/register/ticket";
+import { plainLine, wrapText } from "@/lib/register/print/layout";
+import { allergenListLines, buildTickets } from "@/lib/register/ticket";
 
 const line = (over: Partial<CartLine>): CartLine => ({
   id: "l",
@@ -90,12 +91,11 @@ describe("allergenListLines", () => {
         { name: "Cake", allergens: ["nuts"] },
       ],
       32,
+      { name: "Cafe", vatNumber: null, address: [] },
       "Allergens",
       (c) => c,
-    );
-    expect(out.join("|")).toBe(
-      "Allergens|--------------------------------|Cake|  nuts|Scone|  milk, eggs",
-    );
+    ).map((l) => plainLine(l).trim());
+    expect(out.join("|")).toBe("Cafe||ALLERGENS||Cake|nuts|Scone|milk, eggs");
   });
 });
 

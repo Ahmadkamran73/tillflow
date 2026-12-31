@@ -12,6 +12,14 @@ A cash sale sends a drawer-kick pulse (`ESC p 0 25 250`, pin 2) after the receip
 
 The shop's logo (Settings > Business logo) prints in every mode. The two thermal modes send it as a black and white raster image (`GS v 0`, at most 384 x 160 dots, 256 wide on 58 mm paper) above sale, invoice, gift and refund receipts; kitchen tickets and shift reports have no logo. **Test print** shows it. A printer that prints rows of odd characters instead does not support `GS v 0`: remove the logo or use browser mode.
 
+## The look (Design B, "Bold")
+
+Receipt, VAT invoice, gift receipt, refund slip, X- and Z-report and allergen list share one look: the shop's name large, the document's name and the main amount white on black, solid rules, item names in bold. Two twins produce it: `rollWriter` (`src/lib/register/print/layout.ts`) for USB and network printers, `DocumentFrame` (`src/components/receipt/parts.tsx`) for the browser. The samples the owner chose from: `docs/samples/receipt-designs.html`.
+
+The thermal version uses only basic ESC/POS commands: bold (`ESC E`), character size (`GS !`), white on black (`GS B`), the line character of the code page, a small feed (`ESC J`) and Code 128 (`GS k`). **Test print** shows them all: if a bar is not black or the text is not large, that printer lacks the command, use browser mode.
+
+The barcode holds 40 digits (1 = sale, 2 = refund, then the id). On 80 mm paper the printer draws it. On 58 mm it is too wide for the printer's own barcode, so it is sent as a picture with bars 1 dot wide (`GS v 0`); a basic scanner may not read that, and the receipt number then finds the sale. Receipts with the earlier `TF`/`TR` codes still scan.
+
 ## USB (WebUSB)
 
 1. Use Chrome or Edge. Open Printer, choose **USB**, press **Choose USB printer** and pick the printer.

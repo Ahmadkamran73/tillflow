@@ -19,17 +19,24 @@ export function ShiftReportDocument({
       ))}
       {report.sections.map((s) => (
         <section key={s.title} aria-label={s.title} className="flex flex-col gap-3">
-          <h2 className="border-b border-black pb-1 text-[1.15em] font-bold">{s.title}</h2>
+          <h2 className="border-b-2 border-black pb-1 text-[1.15em] font-bold uppercase">
+            {s.title}
+          </h2>
           <dl>
-            {s.rows.map(([label, value]) => (
-              <Row key={label} label={label} value={value} />
+            {s.rows.map(([label, value], i) => (
+              <Row
+                key={label}
+                label={label}
+                value={value}
+                strong={s.strongLast && i === s.rows.length - 1}
+              />
             ))}
           </dl>
           {s.tables.map((x) => (
             <table key={x.title} className="w-full border-collapse break-inside-avoid">
               <caption className="pb-0.5 text-left font-bold">{x.title}</caption>
               <thead>
-                <tr className="border-b border-black">
+                <tr className="border-b-2 border-black">
                   {x.head.map((h, i) => (
                     <th key={h} scope="col" className={i ? num : "py-1.5 text-left"}>
                       {h}

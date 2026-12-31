@@ -12,6 +12,7 @@ import {
   receiptText,
   type ReceiptHeader,
 } from "@/lib/register/receipt";
+import { lineWidth, plainLine, rollWriter } from "@/lib/register/print/layout";
 import { LOCAL_BRIDGE } from "@/lib/register/print/bridge";
 import { receiptNo } from "@/lib/register/sale";
 import { buildServerCart, emailReceiptInput, SaleError } from "@/lib/register/sale-input";
@@ -61,7 +62,7 @@ const card = (cents: number, extra = {}) => ({
 });
 
 const saleOf = (lines: CartLine[], over: Partial<ReceiptSale> = {}): ReceiptSale => ({
-  id: "s1",
+  id: "01927a3c-5b2e-7c11-8f00-a1b2c3d4e5f6",
   registerId: "r1",
   receiptSeq: 42,
   completedAt: "2026-10-05T13:32:00.000Z", // 14:32 in Dublin (IST)
@@ -212,7 +213,8 @@ describe("receiptText", () => {
       ]),
     );
     const lines = receiptText(r, cols, receiptLabels());
-    expect(lines.every((l) => l.length <= cols)).toBe(true);
+    // The last line is the barcode.
+    expect(lines.slice(0, -1).every((l) => lineWidth(l) <= cols)).toBe(true);
     expect(lines.join("\n")).toContain("Corner Shop Ltd");
     expect(lines.join("\n")).toContain("Thank you!");
   });
@@ -388,6 +390,41 @@ describe("discounts and service mode", () => {
   });
 });
 
+describe("the look on a till roll", () => {
+  const text = (over: Partial<CartLine>, cols: 32 | 42 | 48 = 42) =>
+    receiptText(build(saleOf([line(over)])), cols, receiptLabels());
+
+  it("shows the unit price only when more than one is sold", () => {
+    expect(text({}).join("\n")).not.toContain("1 x");
+    expect(text({ qty: 2 }).join("\n")).toContain("  2 x €12.30");
+  });
+
+  it.each([32, 42, 48] as const)("has a solid total bar across %i columns", (cols) => {
+    const total = text({}, cols).find((l) => plainLine(l).startsWith(" TOTAL"))!;
+    expect(total[1]).toBe("T");
+    expect(lineWidth(total)).toBe(cols);
+    expect(plainLine(total)).toMatch(/ €12\.30 $/);
+  });
+
+  it("uses normal-width letters for a total or a shop name too long for large ones", () => {
+    const w = rollWriter(32);
+    w.total("Refund", "-€123,456.00");
+    w.shop("A Rather Long Shop Name Limited");
+    expect(w.lines.map((l) => l[1])).toEqual(["L", "H"]);
+    expect(w.lines.every((l) => lineWidth(l) <= 32)).toBe(true);
+  });
+
+  it("switches white-on-black and size off again before the line ends", () => {
+    const w = rollWriter(42);
+    w.total("Total", "€1.00");
+    const bytes = [...encodeEscpos(w.lines, { cut: false })];
+    const seq = (...b: number[]) => bytes.join(",").indexOf(b.join(","));
+    expect(seq(0x1b, 0x45, 1, 0x1d, 0x21, 0x11, 0x1d, 0x42, 1)).toBeGreaterThan(0);
+    expect(seq(0x1d, 0x42, 0, 0x1d, 0x21, 0, 0x1b, 0x45, 0, 0x0a)).toBeGreaterThan(0);
+    expect(bytes).not.toContain(0x02); // the style marker itself never prints
+  });
+});
+
 describe("giftReceiptText", () => {
   it("is on only for clothing and shows no money", () => {
     expect(presets.clothing.receipt.giftReceipt).toBe(true);
@@ -402,6 +439,6 @@ describe("giftReceiptText", () => {
     expect(text).toContain(r.number);
     expect(text).not.toMatch(/\d+\.\d{2}/);
     expect(text).not.toMatch(/b(VAT|Cash|Total|Change)b|SN-9/i);
-    expect(lines.every((l) => l.length <= 42)).toBe(true);
+    expect(lines.every((l) => lineWidth(l) <= 42)).toBe(true);
   });
 });

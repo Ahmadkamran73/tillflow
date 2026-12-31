@@ -14,7 +14,7 @@ export function GiftDocument({ receipt: r, logo }: { receipt: Receipt; logo?: st
     >
       <table className="w-full border-collapse">
         <thead>
-          <tr className="border-b border-black">
+          <tr className="border-b-2 border-black">
             <th scope="col" className="py-1.5 text-left">
               {t("receipt.item")}
             </th>
@@ -27,7 +27,7 @@ export function GiftDocument({ receipt: r, logo }: { receipt: Receipt; logo?: st
           {r.lines.map((l, i) => (
             <tr key={i} className="break-inside-avoid border-b border-neutral-300">
               <th scope="row" className="py-1.5 text-left align-top font-normal">
-                <span className="font-medium">{l.name}</span>
+                <span className="font-bold">{l.name}</span>
                 {l.detail
                   .filter((d) => !d.startsWith("S/N "))
                   .map((d, j) => (
@@ -72,7 +72,7 @@ export function AllergenDocument({
     >
       <table className="w-full border-collapse">
         <thead>
-          <tr className="border-b border-black text-left">
+          <tr className="border-b-2 border-black text-left">
             <th scope="col" className="py-1.5">
               {t("receipt.item")}
             </th>
@@ -84,7 +84,7 @@ export function AllergenDocument({
         <tbody>
           {items.map((i, n) => (
             <tr key={n} className="break-inside-avoid border-b border-neutral-300">
-              <th scope="row" className="py-1.5 text-left align-top font-medium">
+              <th scope="row" className="py-1.5 text-left align-top font-bold">
                 {i.name}
               </th>
               <td className="py-1.5 pl-3 align-top">{i.allergens}</td>

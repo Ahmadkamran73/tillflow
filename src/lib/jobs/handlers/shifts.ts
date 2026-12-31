@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { sendTemplate } from "@/lib/email/send";
 import { shiftZEmailData } from "@/lib/ops/db";
+import { plainLine } from "@/lib/register/print/layout";
 import { serverShiftDocument, shiftDocumentText } from "@/lib/shift-document";
 import type { JobHandler } from "../boss";
 
@@ -95,7 +96,9 @@ export function zEmailText(d: ZEmailData): string {
       tillName: d.register_name ?? "Till",
     }),
     48,
-  ).join("\n");
+  )
+    .map(plainLine)
+    .join("\n");
 }
 
 /** Emails the stored Z of a shift to every owner. Throws when a send fails, so pg-boss retries. */

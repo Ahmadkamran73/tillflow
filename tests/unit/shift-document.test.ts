@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lineWidth, plainLine } from "@/lib/register/print/layout";
 import { serverShiftDocument, shiftDocumentText, tillShiftDocument } from "@/lib/shift-document";
 import type { ShiftReport } from "@/lib/shift-report";
 
@@ -110,17 +111,19 @@ describe("shift documents", () => {
 
   it.each([32, 42, 48])("fits %i columns with every figure whole at the right edge", (cols) => {
     const lines = shiftDocumentText(till, cols);
-    for (const l of lines) expect(l.length).toBeLessThanOrEqual(cols);
-    expect(lines).toContain("Z-REPORT");
-    expect(lines.find((l) => l.startsWith("Expected in drawer"))).toMatch(/ €107\.30$/);
-    expect(lines.find((l) => l.startsWith("Over / short"))).toMatch(/ Short €2\.00$/);
+    for (const l of lines) expect(lineWidth(l)).toBeLessThanOrEqual(cols);
+    const plain = lines.map(plainLine);
+    expect(plain.map((l) => l.trim())).toContain("Z-REPORT");
+    expect(plain.find((l) => l.startsWith("Expected in drawer"))).toMatch(/ €107\.30$/);
+    // The result of the count is the black bar.
+    expect(plain.find((l) => l.startsWith(" OVER / SHORT"))).toMatch(/ Short €2\.00 $/);
     // A long label wraps instead of being cut.
     expect(lines.join(" ").replace(/\s+/g, " ")).toContain("before any returned on voids) €0.00");
   });
 
   it("prints the VAT and payment tables in columns for the email", () => {
     const lines = shiftDocumentText(server, 48);
-    for (const l of lines) expect(l.length).toBeLessThanOrEqual(48);
+    for (const l of lines) expect(lineWidth(l)).toBeLessThanOrEqual(48);
     expect(
       lines
         .find((l) => l.startsWith("23%"))!
