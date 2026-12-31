@@ -8,6 +8,7 @@ import { sendTemplate } from "@/lib/email/send";
 import { rateLimit } from "@/lib/rate-limit";
 import { localDate, serviceChargeWithin, settleTenders, vatRegisteredOn } from "@/lib/money";
 import { priceRows } from "@/lib/register/price-server";
+import { plainLine } from "@/lib/register/print/layout";
 import { buildReceipt, receiptLabels, receiptText } from "@/lib/register/receipt";
 import { emailReceiptInput, SaleError } from "@/lib/register/sale-input";
 import { rowsFromAsOf } from "@/lib/sync/as-of";
@@ -121,7 +122,7 @@ export async function emailReceipt(orgId: string, raw: unknown): Promise<EmailRe
     options: presets[meta.org.business_type].receipt,
     asInvoice: !!data.invoice,
   });
-  const text = receiptText(receipt, 42, receiptLabels()).join("\n");
+  const text = receiptText(receipt, 42, receiptLabels()).map(plainLine).join("\n");
   // The shop shows as the sender's name; the subject is fixed (no shop or customer details).
   const result = await sendTemplate({
     to: data.to,

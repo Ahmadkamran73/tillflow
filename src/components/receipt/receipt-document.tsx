@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import { ratePercent, type Receipt } from "@/lib/register/receipt";
-import { DocumentFrame, num, Row, VatTable, wide } from "./parts";
+import { DocumentFrame, num, Row, summary, VatTable, wide } from "./parts";
 
 /**
  * The formatted receipt or VAT invoice, for browser printing and the back office. It fits the paper
@@ -46,7 +46,7 @@ export function ReceiptDocument({
 
       <table className="w-full border-collapse">
         <thead>
-          <tr className="border-b border-black">
+          <tr className="border-b-2 border-black">
             <th scope="col" className="py-1.5 text-left">
               {t("receipt.item")}
             </th>
@@ -80,7 +80,7 @@ export function ReceiptDocument({
           {r.lines.map((l, i) => (
             <tr key={i} className="break-inside-avoid border-b border-neutral-300">
               <th scope="row" className="py-1.5 text-left align-top font-normal">
-                <span className="font-medium">{l.name}</span>
+                <span className="font-bold">{l.name}</span>
                 {l.detail.map((d, j) => (
                   <span key={j} className="block">
                     {d}
@@ -98,10 +98,13 @@ export function ReceiptDocument({
                 )}
                 {/* A till roll has no room for the columns: the same facts go under the name. */}
                 <span className="block @lg:hidden">
-                  {l.qty} x {formatCents(l.unitCents)}
-                  {withVat && `, ${t("receipt.vat")} ${ratePercent(l.rateBp)}`}
-                  {invoice &&
-                    ` (${t("receipt.net")} ${formatCents(l.netCents)}, ${t("receipt.vat")} ${formatCents(l.vatCents)})`}
+                  {l.qty > 1 && `${l.qty} x ${formatCents(l.unitCents)}`}
+                  {invoice && (
+                    <span className="block">
+                      {t("receipt.net")} {formatCents(l.netCents)}, {t("receipt.vat")}{" "}
+                      {ratePercent(l.rateBp)} {formatCents(l.vatCents)}
+                    </span>
+                  )}
                 </span>
               </th>
               <td className={`${num} ${wide}`}>{l.qty}</td>
@@ -119,34 +122,40 @@ export function ReceiptDocument({
         </tbody>
       </table>
 
-      <dl className="w-full break-inside-avoid @lg:ml-auto @lg:w-72">
-        {r.deposits.map((d, i) => (
-          <Row key={i} label={`${t("receipt.deposit")} (${d.name})`} value={formatCents(d.cents)} />
-        ))}
-        {r.roundingCents !== 0 && (
-          <>
-            <Row label={t("receipt.subtotal")} value={formatCents(r.totalCents)} />
-            <Row label={t("receipt.rounding")} value={formatCents(r.roundingCents)} />
-          </>
-        )}
-        <Row strong label={t("receipt.total")} value={formatCents(r.dueCents)} />
-        {r.payments.map((p, i) => (
-          <Fragment key={i}>
+      <div className={summary}>
+        <dl className="w-full break-inside-avoid @lg:w-72">
+          {r.deposits.map((d, i) => (
             <Row
-              label={
-                p.reference ? `${p.label} (${t("receipt.reference")} ${p.reference})` : p.label
-              }
-              value={formatCents(p.cents)}
+              key={i}
+              label={`${t("receipt.deposit")} (${d.name})`}
+              value={formatCents(d.cents)}
             />
-            {p.tipCents > 0 && <Row label={t("receipt.tip")} value={formatCents(p.tipCents)} />}
-          </Fragment>
-        ))}
-        {r.changeCents > 0 && (
-          <Row label={t("receipt.change")} value={formatCents(r.changeCents)} />
-        )}
-      </dl>
+          ))}
+          {r.roundingCents !== 0 && (
+            <>
+              <Row label={t("receipt.subtotal")} value={formatCents(r.totalCents)} />
+              <Row label={t("receipt.rounding")} value={formatCents(r.roundingCents)} />
+            </>
+          )}
+          <Row strong label={t("receipt.total")} value={formatCents(r.dueCents)} />
+          {r.payments.map((p, i) => (
+            <Fragment key={i}>
+              <Row
+                label={
+                  p.reference ? `${p.label} (${t("receipt.reference")} ${p.reference})` : p.label
+                }
+                value={formatCents(p.cents)}
+              />
+              {p.tipCents > 0 && <Row label={t("receipt.tip")} value={formatCents(p.tipCents)} />}
+            </Fragment>
+          ))}
+          {r.changeCents > 0 && (
+            <Row bold label={t("receipt.change")} value={formatCents(r.changeCents)} />
+          )}
+        </dl>
 
-      {withVat && <VatTable rows={r.vat} />}
+        {withVat && <VatTable rows={r.vat} />}
+      </div>
     </DocumentFrame>
   );
 }

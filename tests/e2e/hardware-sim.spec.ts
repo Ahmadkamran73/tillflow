@@ -99,12 +99,12 @@ function picture(job: Buffer) {
   return { width: rowBytes * 8, height, black: dots / (rowBytes * 8 * height) };
 }
 
-/** The Code 128 payload printed on a receipt (GS k 73 n {B data). */
+/** The Code 128 payload printed on a receipt (GS k 73 n {C data: two digits in each byte). */
 function barcode(job: Buffer): string | null {
   for (let i = 0; i < job.length - 5; i++) {
     if (job[i] === 0x1d && job[i + 1] === 0x6b && job[i + 2] === 0x49) {
       const n = job[i + 3]!;
-      return job.subarray(i + 6, i + 4 + n).toString("latin1");
+      return [...job.subarray(i + 6, i + 4 + n)].map((b) => String(b).padStart(2, "0")).join("");
     }
   }
   return null;
@@ -156,7 +156,7 @@ test("virtual scanner and network printer: scan, sell, print through the bridge,
   await page.getByLabel("Printer address (host:port)").fill(`127.0.0.1:${printerPort}`);
   await page.getByRole("button", { name: "Test print" }).click();
   await expect.poll(() => jobs.length).toBe(1);
-  expect(text(jobs[0]!)).toContain("Test print");
+  expect(text(jobs[0]!)).toContain("TEST PRINT");
   expect(text(jobs[0]!)).toContain("EUR €");
   expect(picture(jobs[0]!)).not.toBeNull();
   await page.getByRole("button", { name: "Save" }).click();
@@ -188,6 +188,7 @@ test("virtual scanner and network printer: scan, sell, print through the bridge,
   expect(body).toContain("VAT 23%");
   expect(body).toContain("€12.34");
   expect(body).toContain("€7.65"); // change from €20.00 on €12.35 (5c rounding)
+  expect(has(receipt, [0x1d, 0x21, 0x11, 0x1d, 0x42, 0x01])).toBe(true); // large white-on-black total
   expect(has(receipt, [0x1b, 0x40])).toBe(true); // printer reset
   expect(has(receipt, [0x1d, 0x56, 0x42, 0x00])).toBe(true); // cut
   expect(has(receipt, [0x1b, 0x70, 0x00, 0x19, 0xfa])).toBe(true); // drawer kick
@@ -199,7 +200,7 @@ test("virtual scanner and network printer: scan, sell, print through the bridge,
     receipt.indexOf("Tea bags"),
   );
   const code = barcode(receipt);
-  expect(code).toMatch(/^TF[0-9a-fA-F]+$/);
+  expect(code).toMatch(/^1\d{39}$/);
   console.log(`--- virtual printer received ---\n${body.trim()}\n[barcode ${code}]\n---`);
 
   // Scan the printed barcode at the refund screen: the same sale comes up.

@@ -106,7 +106,6 @@ import {
 } from "@/lib/register/print";
 import {
   buildReceipt,
-  businessLines,
   businessOf,
   formatShopDateTime,
   giftReceiptText,
@@ -125,6 +124,7 @@ import {
   type ClosedShift,
   type ShiftSummary,
 } from "@/lib/register/shift";
+import { testPrintLines } from "@/lib/register/print/layout";
 import { shiftDocumentText, tillShiftDocument } from "@/lib/shift-document";
 import {
   discountLimitOf,
@@ -1734,7 +1734,7 @@ export function Register({ orgId }: { orgId: string }) {
               close();
             }}
             onTest={async (p) => {
-              const lines = ["Tillflow", "Test print", "EUR \u20ac"];
+              const lines = testPrintLines(p.cols);
               // The receipt printer's test shows the logo as receipts will; a station's does not.
               const logo = dialog.station ? undefined : data?.logo;
               if ((await printLines(p, lines, false, logo)) === "printed")
@@ -1779,15 +1779,13 @@ export function Register({ orgId }: { orgId: string }) {
               const now = new Date();
               const header = headerAt(now.toISOString());
               const business = businessOf(header, header.vatRegistered);
-              const lines = [
-                ...businessLines(business, printer.cols),
-                ...allergenListLines(
-                  items,
-                  printer.cols,
-                  t("register.allergensTitle").toUpperCase(),
-                  allergenName,
-                ),
-              ];
+              const lines = allergenListLines(
+                items,
+                printer.cols,
+                business,
+                t("register.allergensTitle"),
+                allergenName,
+              );
               if ((await printLines(printer, lines, false, data.logo)) === "printed")
                 announce(t("register.printed"));
               else {

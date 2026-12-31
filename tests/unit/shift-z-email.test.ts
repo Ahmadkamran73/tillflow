@@ -60,7 +60,7 @@ describe("Z email", () => {
         .split("\n")
         .find((l) => l.startsWith(label))
         ?.replace(/\s+/g, " ");
-    expect(line("Over / short")).toBe("Over / short Short €2.00");
+    expect(line(" OVER / SHORT")).toBe(" OVER / SHORT Short €2.00 ");
     expect(line("Expected in drawer")).toBe("Expected in drawer €118.00");
     expect(line("Counted")).toBe("Counted €116.00");
     expect(line("23%")).toBe("23% €8.54 €1.96 €10.50");

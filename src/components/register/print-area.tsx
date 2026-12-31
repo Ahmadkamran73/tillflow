@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { BARCODE_MARK } from "@/lib/register/print/escpos";
+import { plainLine } from "@/lib/register/print/layout";
 
 /**
  * `document` prints as a formatted document (see `DocumentFrame`); without one (kitchen and bar
@@ -24,9 +24,7 @@ export function PrintArea({ job, cols }: { job: PrintJob | null; cols: number })
     <div ref={area} id="print-receipt" className="print-only" aria-hidden>
       {job?.document ?? (
         <pre className="print-text" style={{ width: `${cols}ch` }}>
-          {job?.lines
-            .map((l) => (l.startsWith(BARCODE_MARK) ? l.slice(BARCODE_MARK.length) : l))
-            .join("\n")}
+          {job?.lines.map(plainLine).join("\n")}
         </pre>
       )}
     </div>

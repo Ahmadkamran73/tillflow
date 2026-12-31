@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { businessDetailsInput } from "@/lib/business-details";
 import { vatRegisteredOn } from "@/lib/money";
-import { addressLines, centred, showsVat, type ReceiptHeader } from "@/lib/register/receipt";
+import { centred } from "@/lib/register/print/layout";
+import { addressLines, showsVat, type ReceiptHeader } from "@/lib/register/receipt";
 import { IRISH_RATES } from "./money/irish-rates";
 
 const form = {

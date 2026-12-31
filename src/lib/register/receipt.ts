@@ -9,7 +9,7 @@ import {
   type PricedCart,
 } from "./cart";
 import type { ReceiptSale } from "./db";
-import { BARCODE_MARK } from "./print/escpos";
+import { rollWriter, type RollWriter } from "./print/layout";
 import { receiptNo } from "./sale";
 import { saleCode } from "./sale-code";
 
@@ -29,18 +29,6 @@ export type ReceiptHeader = {
 export const addressLines = (h: Pick<ReceiptHeader, "address" | "eircode">) =>
   [...(h.address ?? "").split("\n"), h.eircode ?? ""].map((s) => s.trim()).filter(Boolean);
 
-/** Centred text, wrapped at spaces so a long address is never cut off. */
-export function centred(text: string, cols: number): string[] {
-  const rows: string[] = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const last = rows.at(-1);
-    if (last !== undefined && last.length + 1 + word.length <= cols)
-      rows[rows.length - 1] = `${last} ${word}`;
-    else rows.push(...(word.match(new RegExp(`.{1,${cols}}`, "g")) ?? []));
-  }
-  return rows.map((r) => r.padStart((cols + r.length) >> 1));
-}
-
 /** The shop as printed at the top of every document. */
 export type Business = { name: string; vatNumber: string | null; address: string[] };
 
@@ -50,15 +38,48 @@ export const businessOf = (header: ReceiptHeader, withVat: boolean): Business =>
   address: addressLines(header),
 });
 
-/** The same header on a till roll: name, address and VAT number, centred, then a rule. */
-export const businessLines = (b: Business, cols: number): string[] => [
-  ...[
-    b.name,
-    ...b.address,
-    ...(b.vatNumber ? [`${t("receipt.vatNo")} ${b.vatNumber}`] : []),
-  ].flatMap((s) => centred(s, cols)),
-  "-".repeat(cols),
-];
+/** The same header on a till roll: the name large, then address and VAT number, all centred. */
+export function writeBusiness(w: RollWriter, b: Business) {
+  w.shop(b.name);
+  b.address.forEach((a) => w.centre(a));
+  if (b.vatNumber) w.centre(`${t("receipt.vatNo")} ${b.vatNumber}`);
+}
+
+/** VAT by rate on a till roll. `sign` is "-" on a refund: the VAT is given back. */
+export function writeVat(w: RollWriter, cols: number, rows: Receipt["vat"], sign: "" | "-" = "") {
+  if (rows.length === 0) return;
+  w.rule();
+  const m = (cents: number) => sign + formatCents(cents);
+  if (cols > 32)
+    w.table(
+      [t("receipt.vatRate"), t("receipt.netCol"), t("receipt.vat"), t("receipt.grossCol")],
+      rows.map((v) => [
+        `${t("receipt.vat")} ${ratePercent(v.rateBp)}`,
+        m(v.netCents),
+        m(v.vatCents),
+        m(v.grossCents),
+      ]),
+    );
+  // A 58 mm roll has no room for four columns.
+  else
+    for (const v of rows)
+      w.row(
+        `${t("receipt.vat")} ${ratePercent(v.rateBp)} (${t("receipt.net")} ${m(v.netCents)})`,
+        m(v.vatCents),
+      );
+}
+
+/** The shop's own message and the barcode that finds the sale or refund again. */
+export function writeFooter(w: RollWriter, footer: string | null, code?: string) {
+  if (footer) {
+    w.rule();
+    footer.split("\n").forEach((f, i) => w.centre(f, { bold: i === 0 }));
+  }
+  if (code) {
+    w.space();
+    w.barcode(code);
+  }
+}
 
 /** Leaves VAT off a document of an unregistered shop; one that did charge VAT always shows it. */
 export const showsVat = (header: ReceiptHeader, rates: readonly { rateBp: number }[]) =>
@@ -249,103 +270,81 @@ export function buildReceipt(args: {
  * refund it. Built from the same receipt data, so nothing is recalculated.
  */
 export function giftReceiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabels): string[] {
+  const w = rollWriter(cols);
   // No VAT number: nothing on a gift receipt says anything about money.
-  const out = businessLines({ ...r.business, vatNumber: null }, cols);
-  const rule = () => out.push("-".repeat(cols));
-  out.push(labels.giftReceipt.toUpperCase());
-  out.push(`${labels.receiptNo} ${r.number}`);
-  out.push(r.dateTime);
-  rule();
+  writeBusiness(w, { ...r.business, vatNumber: null });
+  w.title(labels.giftReceipt);
+  w.pair(`${labels.receiptNo} ${r.number}`, r.dateTime);
+  w.rule();
   for (const l of r.lines) {
-    out.push((l.qty > 1 ? `${l.qty} x ${l.name}` : l.name).slice(0, cols));
-    l.detail.filter((d) => !d.startsWith("S/N ")).forEach((d) => out.push(`  ${d}`.slice(0, cols)));
-    if (l.warrantyEnds) out.push(`  ${labels.warrantyUntil} ${l.warrantyEnds}`.slice(0, cols));
+    w.bold(l.qty > 1 ? `${l.qty} x ${l.name}` : l.name);
+    l.detail.filter((d) => !d.startsWith("S/N ")).forEach((d) => w.text(d, "  "));
+    if (l.warrantyEnds) w.text(`${labels.warrantyUntil} ${l.warrantyEnds}`, "  ");
   }
-  rule();
-  out.push(labels.giftNote.slice(0, cols));
-  return out;
+  w.rule();
+  w.centre(labels.giftNote);
+  return w.lines;
 }
 
 export const ratePercent = (bp: number) => `${bp / 100}%`; // display only
 
-/** Plain-text receipt, one string per printed line, none longer than `cols`. */
+/** The receipt for a till roll, one string per printed line (some with a style, see `rollWriter`). */
 export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabels): string[] {
-  const out: string[] = [];
-  const wrap = (s: string, indent = "") => {
-    const words = s.split(/\s+/);
-    let cur = "";
-    for (const w of words) {
-      const next = cur ? `${cur} ${w}` : indent + w;
-      if (next.length > cols && cur) {
-        out.push(cur);
-        cur = indent + w;
-      } else cur = next;
-      while (cur.length > cols) {
-        out.push(cur.slice(0, cols));
-        cur = indent + cur.slice(cols);
-      }
-    }
-    if (cur) out.push(cur);
-  };
-  const row = (left: string, right: string) => {
-    const room = cols - right.length - 1;
-    out.push(`${left.length > room ? left.slice(0, room) : left.padEnd(room)} ${right}`);
-  };
-  const rule = () => out.push("-".repeat(cols));
-
-  out.push(...businessLines(r.business, cols));
-  if (r.kind === "vat_invoice") out.push(labels.vatInvoice.toUpperCase());
-  out.push(`${labels.receiptNo} ${r.number}`);
-  out.push(r.dateTime);
-  if (r.takeAway) out.push(labels.takeAway);
-  if (r.orderName) wrap(`${labels.orderName}: ${r.orderName}`);
+  const w = rollWriter(cols);
+  const invoice = r.kind === "vat_invoice";
+  writeBusiness(w, r.business);
+  w.title(invoice ? labels.vatInvoice : labels.title);
+  w.pair(`${labels.receiptNo} ${r.number}`, r.dateTime);
+  if (r.takeAway) w.bold(labels.takeAway);
+  if (r.orderName) w.bold(`${labels.orderName}: ${r.orderName}`);
   if (r.customer) {
-    rule();
-    wrap(r.customer.name);
-    wrap(r.customer.address);
-    out.push(`${labels.customerVat} ${r.customer.vatNumber}`);
+    w.rule();
+    w.bold(labels.billTo);
+    w.text(r.customer.name);
+    r.customer.address.split("\n").forEach((a) => w.text(a));
+    w.text(`${labels.customerVat} ${r.customer.vatNumber}`);
   }
-  rule();
-  for (const l of r.lines) {
-    row(l.qty > 1 ? `${l.qty} x ${l.name}` : l.name, formatCents(l.totalCents));
-    if (l.qty > 1) wrap(`@ ${formatCents(l.unitCents)}`, "  ");
-    l.detail.forEach((d) => wrap(d, "  "));
-    if (l.discountCents > 0) wrap(`${labels.discount} -${formatCents(l.discountCents)}`, "  ");
-    if (r.kind === "vat_invoice")
-      wrap(
+  w.rule();
+  w.row(labels.item.toUpperCase(), labels.amount.toUpperCase(), { bold: true });
+  w.rule();
+  for (const [i, l] of r.lines.entries()) {
+    if (i > 0) w.gap();
+    w.row(l.name, formatCents(l.totalCents), { bold: true });
+    if (l.qty > 1) w.text(`${l.qty} x ${formatCents(l.unitCents)}`, "  ");
+    l.detail.forEach((d) => w.text(d, "  "));
+    if (l.discountCents > 0) w.text(`${labels.discount} -${formatCents(l.discountCents)}`, "  ");
+    if (invoice)
+      w.text(
         `${labels.net} ${formatCents(l.netCents)} ${labels.vat} ${ratePercent(l.rateBp)} ${formatCents(l.vatCents)}`,
         "  ",
       );
-    if (l.warrantyEnds) wrap(`${labels.warrantyUntil} ${l.warrantyEnds}`, "  ");
+    if (l.warrantyEnds) w.text(`${labels.warrantyUntil} ${l.warrantyEnds}`, "  ");
   }
-  r.deposits.forEach((d) => row(labels.deposit, formatCents(d.cents)));
-  rule();
+  r.deposits.forEach((d) => w.row(labels.deposit, formatCents(d.cents)));
   if (r.roundingCents !== 0) {
-    row(labels.subtotal, formatCents(r.totalCents));
-    row(labels.rounding, formatCents(r.roundingCents));
+    w.rule();
+    w.row(labels.subtotal, formatCents(r.totalCents));
+    w.row(labels.rounding, formatCents(r.roundingCents));
   }
-  row(labels.total.toUpperCase(), formatCents(r.dueCents));
+  w.space();
+  w.total(labels.total, formatCents(r.dueCents));
+  w.space();
   for (const p of r.payments) {
-    row(p.label, formatCents(p.cents));
-    if (p.tipCents > 0) row(`  ${labels.tip}`, formatCents(p.tipCents));
-    if (p.reference) wrap(`${labels.reference} ${p.reference}`, "  ");
+    w.row(p.label, formatCents(p.cents));
+    if (p.tipCents > 0) w.row(labels.tip, formatCents(p.tipCents), { indent: "  " });
+    if (p.reference) w.text(`${labels.reference} ${p.reference}`, "  ");
   }
-  if (r.changeCents > 0) row(labels.change, formatCents(r.changeCents));
-  if (r.vat.length > 0) rule();
-  for (const v of r.vat)
-    row(
-      `${labels.vat} ${ratePercent(v.rateBp)} (${labels.net} ${formatCents(v.netCents)})`,
-      formatCents(v.vatCents),
-    );
-  if (r.footer) {
-    rule();
-    r.footer.split("\n").forEach((f) => wrap(f));
-  }
-  if (r.code) out.push(BARCODE_MARK + r.code);
-  return out;
+  if (r.changeCents > 0) w.row(labels.change, formatCents(r.changeCents), { bold: true });
+  writeVat(w, cols, r.vat);
+  writeFooter(w, r.footer, r.code);
+  return w.lines;
 }
 
 export type ReceiptLabels = {
+  title: string;
+  billTo: string;
+  item: string;
+  amount: string;
   vatInvoice: string;
   receiptNo: string;
   customerVat: string;
@@ -367,6 +366,10 @@ export type ReceiptLabels = {
 };
 
 export const receiptLabels = (): ReceiptLabels => ({
+  title: t("receipt.title"),
+  billTo: t("receipt.billTo"),
+  item: t("receipt.item"),
+  amount: t("receipt.amount"),
   vatInvoice: t("receipt.vatInvoice"),
   receiptNo: t("receipt.receiptNo"),
   customerVat: t("receipt.customerVat"),

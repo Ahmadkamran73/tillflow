@@ -1,15 +1,15 @@
 import { t, type MessageKey } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
+import { rollWriter } from "@/lib/register/print/layout";
 import {
-  businessLines,
   businessOf,
   formatShopDateTime,
   showsVat,
+  writeBusiness,
   type Business,
   type ReceiptHeader,
 } from "@/lib/register/receipt";
 import type { ShiftSummary } from "@/lib/register/shift";
-import { wrapText } from "@/lib/register/ticket";
 import { rateLabel, zNumber, type ShiftReport } from "./shift-report";
 
 /**
@@ -28,6 +28,8 @@ export type ShiftDocument = {
 export type ShiftSection = {
   title: string;
   rows: [label: string, value: string][];
+  /** The last row is what the section is about: it prints like the total of a receipt. */
+  strongLast?: boolean;
   tables: { title: string; head: string[]; rows: string[][] }[];
 };
 
@@ -60,6 +62,7 @@ const factsOf = (till: string, timezone: string, openedAt?: string, closedAt?: s
 
 const drawerSection = (d: Drawer, counted?: Counted): ShiftSection => ({
   title: t("shifts.report.drawer"),
+  strongLast: true,
   rows: [
     [t("shifts.report.float"), m(d.float_cents)],
     [t("shifts.report.cashSales"), m(d.cash_sales_cents)],
@@ -254,39 +257,32 @@ export function tillShiftDocument(args: {
   };
 }
 
-/** The document as text lines, for a till roll and for the email. */
+/** The document for a till roll: the same look as the receipt (`receiptText`). */
 export function shiftDocumentText(d: ShiftDocument, cols: number): string[] {
-  const rule = "-".repeat(cols);
-  // The figure stays whole at the right edge; a long label wraps in front of it.
-  const row = (label: string, value: string) => {
-    const lines = wrapText(label, cols - value.trimStart().length - 1);
-    const last = lines.pop() ?? "";
-    return [...lines, last + value.trimStart().padStart(cols - last.length)];
-  };
-  const tableRow = (cells: string[]) => {
-    const [label = "", ...figures] = cells;
-    if (figures.length === 1) return row(label, figures[0]!);
-    const right = figures.map((f) => f.padStart(11)).join("");
-    const lines = wrapText(label, cols - right.length);
-    const last = lines.pop() ?? "";
-    return [...lines, last.padEnd(cols - right.length) + right];
-  };
-  return [
-    ...businessLines(d.business, cols),
-    d.title.toUpperCase(),
-    ...d.facts.flatMap((f) => wrapText(f, cols)),
-    ...d.sections.flatMap((s) => [
-      rule,
-      s.title.toUpperCase(),
-      ...s.rows.flatMap(([label, value]) => row(label, value)),
-      ...s.tables.flatMap((x) => [
-        "",
-        ...wrapText(x.title, cols),
-        ...(x.rows.length === 0
-          ? [t("shifts.report.none")]
-          : [...(x.head.length > 2 ? tableRow(x.head) : []), ...x.rows.flatMap(tableRow)]),
-      ]),
-    ]),
-    ...d.notes.flatMap((n) => [rule, ...wrapText(n, cols)]),
-  ];
+  const w = rollWriter(cols);
+  writeBusiness(w, d.business);
+  w.title(d.title);
+  d.facts.forEach((f) => w.text(f));
+  for (const s of d.sections) {
+    w.rule();
+    w.bold(s.title.toUpperCase());
+    const total = s.strongLast ? s.rows.at(-1) : undefined;
+    for (const r of s.rows) if (r !== total) w.row(...r);
+    if (total) {
+      w.space();
+      w.total(...total);
+    }
+    for (const x of s.tables) {
+      w.space();
+      w.bold(x.title);
+      if (x.rows.length === 0) w.text(t("shifts.report.none"));
+      else if (x.head.length > 2) w.table(x.head, x.rows);
+      else for (const [label = "", value = ""] of x.rows) w.row(label, value);
+    }
+  }
+  for (const n of d.notes) {
+    w.rule();
+    w.text(n);
+  }
+  return w.lines;
 }

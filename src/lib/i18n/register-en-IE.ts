@@ -225,6 +225,7 @@ export const registerEnIE = {
   "receipt.unitPrice": "Unit price",
   "receipt.vatRate": "VAT rate",
   "receipt.netCol": "Net",
+  "receipt.grossCol": "Gross",
   "receipt.amount": "Amount",
   "receipt.vatSummary": "VAT summary",
   "receipt.receiptNo": "No.",

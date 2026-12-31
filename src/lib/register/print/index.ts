@@ -52,7 +52,11 @@ export async function printLines(
 ): Promise<"printed" | "browser" | "failed"> {
   try {
     const bytes = async () =>
-      encodeEscpos(lines, { kick, logo: logo ? await logoBytes(logo, p.cols) : null });
+      encodeEscpos(lines, {
+        kick,
+        cols: p.cols,
+        logo: logo ? await logoBytes(logo, p.cols) : null,
+      });
     if (p.type === "usb" && p.usb) {
       await usbPrint(p.usb, await bytes());
       return "printed";

@@ -1,8 +1,16 @@
 import { t } from "@/lib/i18n";
 import { formatCents, refundTotals } from "@/lib/money";
 import type { LocalRefund } from "./db";
-import { BARCODE_MARK } from "./print/escpos";
-import { businessLines, businessOf, showsVat, type Business, type ReceiptHeader } from "./receipt";
+import { rollWriter } from "./print/layout";
+import {
+  businessOf,
+  showsVat,
+  writeBusiness,
+  writeFooter,
+  writeVat,
+  type Business,
+  type ReceiptHeader,
+} from "./receipt";
 import { refundReceiptNo } from "./refund";
 import { refundCode } from "./sale-code";
 
@@ -111,70 +119,42 @@ export function buildRefundReceipt(args: {
   };
 }
 
-const pct = (bp: number) => `${bp / 100}%`; // display only
-
-/** Plain-text refund receipt, one string per printed line, none longer than `cols`. */
+/** The refund slip for a till roll: the same look as the receipt (`receiptText`). */
 export function refundReceiptText(r: RefundReceipt, cols: 32 | 42 | 48): string[] {
-  const out: string[] = [];
-  const wrap = (s: string, indent = "") => {
-    const words = s.split(/\s+/);
-    let cur = "";
-    for (const w of words) {
-      const next = cur ? `${cur} ${w}` : indent + w;
-      if (next.length > cols && cur) {
-        out.push(cur);
-        cur = indent + w;
-      } else cur = next;
-      while (cur.length > cols) {
-        out.push(cur.slice(0, cols));
-        cur = indent + cur.slice(cols);
-      }
-    }
-    if (cur) out.push(cur);
-  };
-  const row = (left: string, right: string) => {
-    const room = cols - right.length - 1;
-    out.push(`${left.length > room ? left.slice(0, room) : left.padEnd(room)} ${right}`);
-  };
-  const rule = () => out.push("-".repeat(cols));
-
-  out.push(...businessLines(r.business, cols));
-  out.push(t(`refundReceipt.${r.kind}`).toUpperCase());
-  out.push(`${t("refundReceipt.number")} ${r.number}`);
-  out.push(`${t("refundReceipt.original")} ${r.originalNumber}`);
-  out.push(r.dateTime);
-  wrap(`${t("refundReceipt.reason")}: ${r.reason}`);
-  rule();
-  out.push(t("refundReceipt.returned"));
-  for (const l of r.lines) {
-    row(l.qty > 1 ? `${l.qty} x ${l.name}` : l.name, `-${formatCents(l.totalCents)}`);
-    l.detail.forEach((d) => wrap(d, "  "));
+  const w = rollWriter(cols);
+  const minus = (cents: number) => `-${formatCents(cents)}`;
+  writeBusiness(w, r.business);
+  w.title(t(`refundReceipt.${r.kind}`));
+  w.pair(`${t("refundReceipt.number")} ${r.number}`, r.dateTime);
+  w.text(`${t("refundReceipt.original")} ${r.originalNumber}`);
+  w.text(`${t("refundReceipt.reason")}: ${r.reason}`);
+  w.rule();
+  w.row(t("refundReceipt.returned").toUpperCase(), t("receipt.amount").toUpperCase(), {
+    bold: true,
+  });
+  w.rule();
+  for (const [i, l] of r.lines.entries()) {
+    if (i > 0) w.gap();
+    w.row(l.qty > 1 ? `${l.qty} x ${l.name}` : l.name, minus(l.totalCents), { bold: true });
+    l.detail.forEach((d) => w.text(d, "  "));
   }
-  r.deposits.forEach((d) => row(t("refundReceipt.deposit"), `-${formatCents(d.cents)}`));
-  rule();
-  row(t("refundReceipt.total").toUpperCase(), `-${formatCents(r.totalCents)}`);
-  if (r.creditCents > 0) row(t("refundReceipt.credit"), formatCents(r.creditCents));
-  if (r.roundingCents !== 0) row(t("refundReceipt.rounding"), formatCents(-r.roundingCents));
+  r.deposits.forEach((d) => w.row(t("refundReceipt.deposit"), minus(d.cents)));
+  w.space();
+  w.total(t("refundReceipt.total"), minus(r.totalCents));
+  w.space();
+  if (r.creditCents > 0) w.row(t("refundReceipt.credit"), formatCents(r.creditCents));
+  if (r.roundingCents !== 0) w.row(t("refundReceipt.rounding"), formatCents(-r.roundingCents));
   if (r.legs.length > 0) {
-    out.push(t("refundReceipt.refundedTo"));
+    w.bold(t("refundReceipt.refundedTo"));
     for (const l of r.legs) {
-      row(`  ${l.label}`, formatCents(l.cents));
-      if (l.tipCents > 0) row(`    ${t("refundReceipt.tip")}`, formatCents(l.tipCents));
-      if (l.reference) wrap(`${t("receipt.reference")} ${l.reference}`, "    ");
+      w.row(l.label, formatCents(l.cents), { indent: "  " });
+      if (l.tipCents > 0)
+        w.row(t("refundReceipt.tip"), formatCents(l.tipCents), { indent: "    " });
+      if (l.reference) w.text(`${t("receipt.reference")} ${l.reference}`, "    ");
     }
   }
-  if (r.vat.length > 0) rule();
   // VAT reversed at the original rates: the same rates the sale was rung up at.
-  for (const v of r.vat) {
-    row(
-      `${t("receipt.vat")} ${pct(v.rateBp)} (${t("receipt.net")} ${formatCents(v.netCents)})`,
-      `-${formatCents(v.vatCents)}`,
-    );
-  }
-  if (r.footer) {
-    rule();
-    r.footer.split("\n").forEach((f) => wrap(f));
-  }
-  out.push(BARCODE_MARK + r.code);
-  return out;
+  writeVat(w, cols, r.vat, "-");
+  writeFooter(w, r.footer, r.code);
+  return w.lines;
 }

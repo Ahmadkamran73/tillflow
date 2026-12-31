@@ -100,7 +100,7 @@ test("a business logo: upload, saved receipt, printed offline, remove; other sho
 
   // The refund slip has the same layout and logo, its own number and its own code.
   const saleSlip = page.locator("#print-receipt");
-  const saleCode = /TF[0-9a-f]{32}/.exec((await saleSlip.textContent())!)![0];
+  const saleCode = /1\d{39}/.exec((await saleSlip.textContent())!)![0];
   await page.getByRole("button", { name: "New sale" }).click();
   await page.getByRole("button", { name: "Refund", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -118,8 +118,8 @@ test("a business logo: upload, saved receipt, printed offline, remove; other sho
   await expect(saleSlip.locator("pre")).toHaveCount(0);
   await expect(saleSlip).toContainText("Till 1 · R000001");
   await expect(saleSlip).toContainText("Till 1 · 000001");
-  const refundCode = /TR[0-9a-f]{32}/.exec((await saleSlip.textContent())!)![0];
-  expect(refundCode.slice(2)).not.toBe(saleCode.slice(2));
+  const refundCode = /2\d{39}/.exec((await saleSlip.textContent())!)![0];
+  expect(refundCode.slice(1)).not.toBe(saleCode.slice(1));
   await saleSlip.evaluate((el) => {
     // For a look at the slip itself (test-results): the paper is hidden on screen.
     const copy = el.cloneNode(true) as HTMLElement;

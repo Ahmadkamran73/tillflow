@@ -1,4 +1,6 @@
 import type { Cart, CartLine } from "./cart";
+import { rollWriter, wrapText } from "./print/layout";
+import { writeBusiness, type Business } from "./receipt";
 
 export type Station = "bar" | "kitchen";
 export const stations: readonly Station[] = ["bar", "kitchen"];
@@ -13,25 +15,6 @@ export type TicketLabels = {
   /** Restaurant: the seat a line is for, e.g. "seat 2". */
   seat?: (n: number) => string;
 };
-
-/** Breaks `s` into lines of at most `cols` characters; continuation lines start with `indent`. */
-export function wrapText(s: string, cols: number, indent = ""): string[] {
-  const out: string[] = [];
-  let cur = "";
-  for (const w of s.split(/\s+/).filter(Boolean)) {
-    const next = cur ? `${cur} ${w}` : indent + w;
-    if (next.length > cols && cur) {
-      out.push(cur);
-      cur = indent + w;
-    } else cur = next;
-    while (cur.length > cols) {
-      out.push(cur.slice(0, cols));
-      cur = indent + cur.slice(cols);
-    }
-  }
-  if (cur) out.push(cur);
-  return out;
-}
 
 /**
  * One kitchen or bar ticket per station that has lines (bar first). Amounts never appear: a ticket
@@ -83,14 +66,17 @@ export function buildTickets(args: {
 export function allergenListLines(
   items: readonly { name: string; allergens: readonly string[] }[],
   cols: number,
+  business: Business,
   title: string,
   allergen: (code: string) => string,
 ): string[] {
-  const out = [title, "-".repeat(cols)];
+  const w = rollWriter(cols);
+  writeBusiness(w, business);
+  w.title(title);
   for (const i of [...items].sort((a, b) => a.name.localeCompare(b.name))) {
     if (i.allergens.length === 0) continue;
-    out.push(...wrapText(i.name, cols));
-    out.push(...wrapText(i.allergens.map(allergen).join(", "), cols, "  "));
+    w.bold(i.name);
+    w.text(i.allergens.map(allergen).join(", "), "  ");
   }
-  return out;
+  return w.lines;
 }

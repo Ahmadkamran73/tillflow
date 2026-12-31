@@ -19,7 +19,9 @@ import {
 } from "@/lib/register/refund";
 import { buildRefundReceipt, refundReceiptText } from "@/lib/register/refund-receipt";
 import { buildReceipt, receiptLabels, receiptText } from "@/lib/register/receipt";
+import { code128 } from "@/lib/register/print/code128";
 import { BARCODE_MARK, encodeEscpos } from "@/lib/register/print/escpos";
+import { lineWidth } from "@/lib/register/print/layout";
 import { refundCode, refundIdOfCode } from "@/lib/register/sale-code";
 import { completeSale } from "@/lib/register/sale";
 import { drainOutbox, pendingSales, sendableRefunds, sendableSales } from "@/lib/sync/outbox";
@@ -113,9 +115,18 @@ describe("sale codes", () => {
   it("round-trip a sale id through the receipt barcode text", () => {
     const id = "01927a3c-5b2e-7c11-8f00-a1b2c3d4e5f6";
     const code = saleCode(id);
-    expect(code).toBe("TF01927a3c5b2e7c118f00a1b2c3d4e5f6");
+    expect(code).toMatch(/^1\d{39}$/);
     expect(saleIdOfCode(code)).toBe(id);
-    expect(saleIdOfCode(code.toUpperCase().replace("TF", "TF"))).toBe(id);
+    expect(refundIdOfCode(code)).toBeNull();
+    // Receipts printed with the earlier code still scan.
+    expect(saleIdOfCode("TF01927A3C5B2E7C118F00A1B2C3D4E5F6")).toBe(id);
+    expect(refundIdOfCode("TR01927a3c5b2e7c118f00a1b2c3d4e5f6")).toBe(id);
+    expect(saleIdOfCode("1" + "9".repeat(39))).toBeNull(); // larger than any id
+    for (const edge of [
+      "00000000-0000-0000-0000-000000000000",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    ])
+      expect(saleIdOfCode(saleCode(edge))).toBe(edge);
     expect(saleIdOfCode("5391234567890")).toBeNull();
     expect(saleIdOfCode("TF123")).toBeNull();
     expect(refundReceiptNo("Till 1", 3)).toBe("Till 1 · R000003");
@@ -712,12 +723,19 @@ describe("receipts", () => {
       (b, i) => b === 0x1d && bytes[i + 1] === 0x6b && bytes[i + 2] === 0x49,
     );
     expect(at).toBeGreaterThan(0);
-    expect(bytes[at + 3]).toBe(saleCode(sale.id).length + 2);
-    expect(String.fromCharCode(...bytes.slice(at + 6, at + 6 + saleCode(sale.id).length))).toBe(
-      saleCode(sale.id),
-    );
-    // the marker character never reaches the printer as text: the only 0x01 is the centring command
-    expect(bytes.slice(0, at).filter((b) => b === 0x01)).toHaveLength(1);
+    // Set C: two digits in each byte.
+    expect(bytes[at + 3]).toBe(22);
+    expect([...bytes.slice(at + 4, at + 6)]).toEqual([0x7b, 0x43]);
+    const pairs = [...bytes.slice(at + 6, at + 26)].map((b) => String(b).padStart(2, "0"));
+    expect(pairs.join("")).toBe(saleCode(sale.id));
+    // It fits: 2 dots per module on 80 mm (576 dots), 1 dot on 58 mm (384), with the blank margins.
+    const modules = code128(saleCode(sale.id))!.length;
+    expect(modules).toBe(255);
+    expect((modules + 20) * 2).toBeLessThanOrEqual(576);
+    expect(modules + 20).toBeLessThanOrEqual(384);
+    // the marker character never reaches the printer as text: every 0x01 belongs to a command
+    const text = [...bytes.slice(0, at)].join(",").replace(/(27,97|27,69|29,33|29,66),1(?=,)/g, "");
+    expect(text.split(",")).not.toContain("1");
   });
 
   it("prints a refund receipt with the original rate, the reason, the legs and the original number", async () => {
@@ -769,7 +787,7 @@ describe("receipts", () => {
     expect(refundIdOfCode(saleCode(refund.id))).toBeNull();
     expect(refundReceiptText(receipt, 42).at(-1)).toBe(BARCODE_MARK + receipt.code);
     const text = refundReceiptText(receipt, 42).slice(0, -1);
-    expect(text.every((l) => l.length <= 42)).toBe(true);
+    expect(text.every((l) => lineWidth(l) <= 42)).toBe(true);
     const joined = text.join("\n");
     expect(joined).toContain("REFUND");
     expect(joined).toContain("Till 1 · R000001");
@@ -782,7 +800,7 @@ describe("receipts", () => {
     expect(
       refundReceiptText(receipt, 32)
         .slice(0, -1)
-        .every((l) => l.length <= 32),
+        .every((l) => lineWidth(l) <= 32),
     ).toBe(true);
   });
 

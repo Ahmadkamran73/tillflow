@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 
 // The PDF twin of `DocumentFrame` (src/components/receipt/parts.tsx): who it is from on the left,
-// the title in capitals with its facts on the right, a heavy rule, then the content.
+// the title white on black with its facts on the right, a heavy rule, then the content.
 const s = StyleSheet.create({
   head: {
     flexDirection: "row",
@@ -15,7 +15,16 @@ const s = StyleSheet.create({
   },
   from: { maxWidth: "55%" },
   about: { maxWidth: "42%", alignItems: "flex-end" },
-  title: { fontSize: 16, fontFamily: "Helvetica-Bold", textAlign: "right" },
+  title: {
+    fontSize: 14,
+    fontFamily: "Helvetica-Bold",
+    textAlign: "right",
+    color: "#ffffff",
+    backgroundColor: "#000000",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    marginBottom: 3,
+  },
   fact: { marginTop: 2, textAlign: "right" },
 });
 
