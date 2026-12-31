@@ -1,14 +1,19 @@
 "use client";
 
+import { cn } from "cn";
 import {
   ArchiveIcon,
   CheckIcon,
   ArrowLeftRightIcon,
   ClockIcon,
+  DoorOpenIcon,
   FlameIcon,
+  HistoryIcon,
+  LayoutGridIcon,
   LockIcon,
   ReceiptTextIcon,
   SendIcon,
+  ShoppingBagIcon,
   MinusIcon,
   ChefHatIcon,
   PauseIcon,
@@ -99,7 +104,15 @@ import {
   type PrinterSettings,
   type StationSetup,
 } from "@/lib/register/print";
-import { buildReceipt, giftReceiptText, receiptLabels, receiptText } from "@/lib/register/receipt";
+import {
+  buildReceipt,
+  businessLines,
+  businessOf,
+  formatShopDateTime,
+  giftReceiptText,
+  receiptLabels,
+  receiptText,
+} from "@/lib/register/receipt";
 import { allergenListLines, buildTickets, type Station } from "@/lib/register/ticket";
 import { AllergenBadge, AllergenListDialog, allergenName, StationsDialog } from "./cafe-dialogs";
 import { completeSale, receiptNo, setInvoice } from "@/lib/register/sale";
@@ -112,7 +125,7 @@ import {
   type ClosedShift,
   type ShiftSummary,
 } from "@/lib/register/shift";
-import { shiftReportLines } from "@/lib/register/shift-receipt";
+import { shiftDocumentText, tillShiftDocument } from "@/lib/shift-document";
 import {
   discountLimitOf,
   refundLimitOf,
@@ -122,6 +135,10 @@ import {
 import { useCatalog, useCatalogRefresh } from "@/lib/register/use-catalog";
 import { useSync } from "@/lib/sync/use-sync";
 import { useScanner } from "@/lib/register/use-scanner";
+import { AllergenDocument, GiftDocument } from "@/components/receipt/list-documents";
+import { ReceiptDocument } from "@/components/receipt/receipt-document";
+import { RefundDocument } from "@/components/receipt/refund-document";
+import { ShiftReportDocument } from "@/components/receipt/shift-document";
 import { PrintArea, type PrintJob } from "@/components/register/print-area";
 import { emailReceipt } from "./actions";
 import {
@@ -138,6 +155,7 @@ import {
 } from "./dialogs";
 import { CustomerDialog, type TillCustomer } from "./customer-dialog";
 import { DoneDialog, EmailDialog, InvoiceDialog, PrinterDialog } from "./sale-dialogs";
+import { SeatCourse } from "./seat-course";
 import { RefundDialog, RefundDoneDialog } from "./refund-dialog";
 import { TenderDialog, type TenderOption } from "./tender-dialog";
 import { LockScreen, type Cashier } from "./lock-screen";
@@ -495,6 +513,8 @@ export function Register({ orgId }: { orgId: string }) {
       return "error" as const;
     }
   }, [cart, ctx]);
+  // "Yes, release" must not stay armed once something was ordered.
+  if (confirmRelease && cart.lines.length > 0) setConfirmRelease(false);
   const priced = pricing && pricing !== "error" ? pricing.priced : null;
   const vatShown = !!ctx && vatRegisteredOn(ctx.rates, ctx.country, ctx.date);
   const stripped = pricing && pricing !== "error" ? pricing.stripped : false;
@@ -507,6 +527,22 @@ export function Register({ orgId }: { orgId: string }) {
       if (!document.querySelector('[role="dialog"]'))
         document.getElementById("register-cart-heading")?.focus();
     });
+
+  // Keeps the item just added in view. Only the box itself scrolls, never the page.
+  const linesBox = useRef<HTMLDivElement>(null);
+  const seenLines = useRef(cart.lines);
+  useEffect(() => {
+    const before = new Map(seenLines.current.map((l) => [l.id, l.qty]));
+    seenLines.current = cart.lines;
+    const grown = cart.lines.filter((l) => l.qty > (before.get(l.id) ?? 0));
+    const box = linesBox.current;
+    const row = grown.length === 1 && box?.querySelector(`[data-line="${grown[0]!.id}"]`);
+    if (!box || !row) return;
+    const b = box.getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+    else if (r.top < b.top) box.scrollTop -= b.top - r.top;
+  }, [cart.lines]);
 
   useEffect(() => {
     if (!stripped) return;
@@ -654,11 +690,11 @@ export function Register({ orgId }: { orgId: string }) {
     );
     const result = await printLines(printer, lines, opts.kick ?? false, data?.logo);
     if (result === "printed") return t("register.printed");
-    // The browser prints the formatted document; a gift receipt has no amounts and stays text.
+    const Doc = opts.gift ? GiftDocument : ReceiptDocument;
     setPrintJob((j) => ({
       n: (j?.n ?? 0) + 1,
       lines,
-      ...(opts.gift ? {} : { receipt }),
+      document: <Doc receipt={receipt} logo={data?.logo} />,
     }));
     return result === "failed" ? t("register.printFallback") : t("register.printed");
   }
@@ -778,6 +814,7 @@ export function Register({ orgId }: { orgId: string }) {
     const line = tab?.cart.lines.find((l) => l.id === lineId);
     if (!tab || !line) return;
     dispatch({ type: "voidSent", id: lineId });
+    focusCart(); // the line and its Void button are gone; do not wait for a slow printer
     await queueEvent("void_item", approver, {
       table: tab.tableName,
       item: line.name.slice(0, 80),
@@ -791,7 +828,6 @@ export function Register({ orgId }: { orgId: string }) {
       heading: [t("tab.ticketCancel")],
     });
     say(`${t("tab.voided", { name: line.name })} ${printed}`.trim());
-    focusCart();
   }
 
   async function openDrawer(approver: { userId: string; approvalId?: string }) {
@@ -812,7 +848,11 @@ export function Register({ orgId }: { orgId: string }) {
     const lines = refundReceiptText(receipt, printer.cols);
     const result = await printLines(printer, lines, kick, data.logo);
     if (result === "printed") return t("refund.printed");
-    setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines, refund: receipt }));
+    setPrintJob((j) => ({
+      n: (j?.n ?? 0) + 1,
+      lines,
+      document: <RefundDocument refund={receipt} logo={data.logo} />,
+    }));
     return result === "failed" ? t("register.printFallback") : t("refund.printed");
   }
 
@@ -1020,11 +1060,18 @@ export function Register({ orgId }: { orgId: string }) {
     outbox.kick(); // only now, after the receipt: the sale never waits for the network
   }
 
-  /** Prints report lines; browser mode or a failure opens the browser print window. */
-  async function printText(lines: string[]): Promise<string> {
-    const result = await printLines(printer, lines, false);
+  /** Prints an X- or Z-report; browser mode or a failure opens the browser print window. */
+  async function printReport(...args: Parameters<typeof shiftReport>): Promise<string> {
+    const report = shiftReport(...args);
+    if (!report) return "";
+    const lines = shiftDocumentText(report, printer.cols);
+    const result = await printLines(printer, lines, false, data?.logo);
     if (result === "printed") return t("shift.printed");
-    setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
+    setPrintJob((j) => ({
+      n: (j?.n ?? 0) + 1,
+      lines,
+      document: <ShiftReportDocument report={report} logo={data?.logo} />,
+    }));
     return result === "failed" ? t("register.printFallback") : t("shift.printed");
   }
 
@@ -1045,39 +1092,33 @@ export function Register({ orgId }: { orgId: string }) {
     say(t("shift.moveSaved"));
   }
 
-  const reportLines = (
+  const shiftReport = (
     kind: "X" | "Z",
     sh: { registerId: string; openedAt: string },
     summary: ShiftSummary,
     extra: { closedAt?: string; countedCents?: number; overShortCents?: number } = {},
   ) =>
     data?.org
-      ? shiftReportLines(
-          {
-            kind,
-            businessName: data.org.legalName || data.org.name,
-            tillName: tillName(sh.registerId),
-            timezone: data.org.timezone,
-            openedAt: sh.openedAt,
-            summary,
-            ...extra,
-          },
-          printer.cols,
-        )
-      : [];
+      ? tillShiftDocument({
+          kind,
+          header: headerAt(extra.closedAt ?? new Date().toISOString()),
+          tillName: tillName(sh.registerId),
+          openedAt: sh.openedAt,
+          summary,
+          ...extra,
+        })
+      : null;
 
   async function closeShiftNow(countedCents: number) {
     if (!db || !shift || !cashier) return;
     const closed = await closeShift(db, shift, { cashierUserId: cashier.userId, countedCents });
     setShift(undefined);
     outbox.kick();
-    const status = await printText(
-      reportLines("Z", closed, closed.summary, {
-        closedAt: closed.closedAt,
-        countedCents: closed.countedCents,
-        overShortCents: closed.overShortCents,
-      }),
-    );
+    const status = await printReport("Z", closed, closed.summary, {
+      closedAt: closed.closedAt,
+      countedCents: closed.countedCents,
+      overShortCents: closed.overShortCents,
+    });
     setDialog({ kind: "shiftClosed", closed, status });
   }
 
@@ -1146,17 +1187,22 @@ export function Register({ orgId }: { orgId: string }) {
   }
 
   async function openTable(table: { id: string; name: string }, covers: number) {
-    if (!db || !till || !cashier) return;
-    const tab = await openTab(db, {
-      registerId: till.id,
-      table,
-      covers,
-      serviceBp,
-      cashierUserId: cashier.userId,
-    });
-    await reloadTabs();
-    enterTab(tab);
-    outbox.kick();
+    if (!db || !till || !cashier || tabBusy.current) return;
+    tabBusy.current = true; // a double tap must not open the table twice
+    try {
+      const tab = await openTab(db, {
+        registerId: till.id,
+        table,
+        covers,
+        serviceBp,
+        cashierUserId: cashier.userId,
+      });
+      await reloadTabs();
+      enterTab(tab);
+      outbox.kick();
+    } finally {
+      tabBusy.current = false;
+    }
   }
 
   /** The tab as it is now: the cart on screen is always the newest copy. */
@@ -1277,6 +1323,7 @@ export function Register({ orgId }: { orgId: string }) {
         { id: null, method: "card", label: t("tender.cardLabel") },
       ];
 
+  const actionSpan = customer ? "col-span-4" : "col-span-3";
   const itemCount = cart.lines.reduce((n, l) => n + l.qty, 0);
   const due = priced ? priced.basket.amountDue : 0;
   const payLabel =
@@ -1624,7 +1671,7 @@ export function Register({ orgId }: { orgId: string }) {
             onClose={close}
             onPrint={async () => {
               if (!shift) return;
-              const status = await printText(reportLines("X", shift, summary));
+              const status = await printReport("X", shift, summary);
               setDialog({ kind: "xReport", summary, status });
             }}
           />
@@ -1646,13 +1693,11 @@ export function Register({ orgId }: { orgId: string }) {
             status={dialog.status}
             onDone={close}
             onPrint={async () => {
-              const status = await printText(
-                reportLines("Z", closed, closed.summary, {
-                  closedAt: closed.closedAt,
-                  countedCents: closed.countedCents,
-                  overShortCents: closed.overShortCents,
-                }),
-              );
+              const status = await printReport("Z", closed, closed.summary, {
+                closedAt: closed.closedAt,
+                countedCents: closed.countedCents,
+                overShortCents: closed.overShortCents,
+              });
               setDialog({ kind: "shiftClosed", closed, status });
             }}
           />
@@ -1730,16 +1775,36 @@ export function Register({ orgId }: { orgId: string }) {
             status={dialogStatus.text}
             onClose={close}
             onPrint={async () => {
-              const lines = allergenListLines(
-                items,
-                printer.cols,
-                t("register.allergensTitle"),
-                allergenName,
-              );
-              if ((await printLines(printer, lines, false)) === "printed")
+              if (!data?.org) return;
+              const now = new Date();
+              const header = headerAt(now.toISOString());
+              const business = businessOf(header, header.vatRegistered);
+              const lines = [
+                ...businessLines(business, printer.cols),
+                ...allergenListLines(
+                  items,
+                  printer.cols,
+                  t("register.allergensTitle").toUpperCase(),
+                  allergenName,
+                ),
+              ];
+              if ((await printLines(printer, lines, false, data.logo)) === "printed")
                 announce(t("register.printed"));
               else {
-                setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines }));
+                const list = (
+                  <AllergenDocument
+                    business={business}
+                    logo={data.logo}
+                    date={formatShopDateTime(now, header.timezone)}
+                    items={[...items]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((i) => ({
+                        name: i.name,
+                        allergens: i.allergens.map(allergenName).join(", "),
+                      }))}
+                  />
+                );
+                setPrintJob((j) => ({ n: (j?.n ?? 0) + 1, lines, document: list }));
                 announce(t("register.printFallback"));
               }
             }}
@@ -1901,25 +1966,23 @@ export function Register({ orgId }: { orgId: string }) {
       <RegisterLayout
         header={
           <>
-            <h1 className="text-heading font-semibold">{t("register.title")}</h1>
-            <Button
-              size="touch"
-              variant="outline"
-              className="ml-auto"
-              onClick={() => setCashier(null)}
-            >
+            <div className="mr-auto min-w-0">
+              <h1 className="text-heading leading-tight font-semibold">{t("register.title")}</h1>
+              <p className="text-muted-foreground max-w-40 truncate text-sm">{cashier.name}</p>
+            </div>
+            <Button size="tool" variant="outline" onClick={() => setCashier(null)}>
               <LockIcon aria-hidden /> {t("lock.lockTill")}
               <span className="sr-only"> ({t("lock.serving", { name: cashier.name })})</span>
             </Button>
             <Button
-              size="touch"
+              size="tool"
               variant="outline"
               onClick={() => setDialog({ kind: "override", ask: { kind: "noSale" } })}
             >
               <ArchiveIcon aria-hidden /> {t("register.openDrawer")}
             </Button>
             <Button
-              size="touch"
+              size="tool"
               variant="outline"
               aria-disabled={!shift}
               onClick={() =>
@@ -1929,7 +1992,7 @@ export function Register({ orgId }: { orgId: string }) {
               <ClockIcon aria-hidden /> {t("shift.button")}
             </Button>
             <Button
-              size="touch"
+              size="tool"
               variant="outline"
               aria-disabled={!till || !data?.org || !preset || !shift}
               onClick={() =>
@@ -1940,22 +2003,18 @@ export function Register({ orgId }: { orgId: string }) {
             >
               <RotateCcwIcon aria-hidden /> {t("register.refund")}
             </Button>
-            <Button size="touch" variant="outline" onClick={() => setDialog({ kind: "printer" })}>
+            <Button size="tool" variant="outline" onClick={() => setDialog({ kind: "printer" })}>
               <PrinterIcon aria-hidden /> {t("register.printer")}:{" "}
               {t(`register.printer.${printer.type}`)}
             </Button>
             {preset?.register.kitchenTickets && (
-              <Button
-                size="touch"
-                variant="outline"
-                onClick={() => setDialog({ kind: "stations" })}
-              >
+              <Button size="tool" variant="outline" onClick={() => setDialog({ kind: "stations" })}>
                 <ChefHatIcon aria-hidden /> {t("register.stations")}
               </Button>
             )}
             {preset?.receipt.allergens && (
               <Button
-                size="touch"
+                size="tool"
                 variant="outline"
                 onClick={() => setDialog({ kind: "allergens" })}
               >
@@ -1968,7 +2027,7 @@ export function Register({ orgId }: { orgId: string }) {
         tiles={
           <>
             {/* One live region that is always on the page, so notices that appear are announced. */}
-            <div role="status" className="flex flex-col gap-2">
+            <div role="status" className="flex flex-col gap-2 empty:-mb-4">
               {outbox.staleHours !== null && (
                 <p className="border-warning bg-warning text-warning-foreground flex items-center gap-2 rounded-lg border-2 p-3 text-sm font-semibold">
                   <TriangleAlertIcon aria-hidden className="size-5 shrink-0" />
@@ -2024,12 +2083,25 @@ export function Register({ orgId }: { orgId: string }) {
               />
             ) : (
               <>
+                {activeTab && (
+                  <SeatCourse
+                    seat={seat}
+                    covers={activeTab.covers}
+                    course={course}
+                    onSeat={(n) => {
+                      setSeat(n);
+                      say(t("tab.seatValue", { n }));
+                    }}
+                    onCourse={setCourse}
+                  />
+                )}
                 <div className="relative">
                   <SearchIcon
                     aria-hidden
                     className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
                   />
                   <Input
+                    id="register-search"
                     type="search"
                     aria-label={t("register.search")}
                     placeholder={t("register.search")}
@@ -2088,7 +2160,23 @@ export function Register({ orgId }: { orgId: string }) {
                         ))}
                     </div>
                     {tiles.length === 0 ? (
-                      <p>{t("register.noProducts")}</p>
+                      <div className="flex flex-col items-start gap-3">
+                        <p>{t("register.noProducts")}</p>
+                        {(query.trim() !== "" || categoryId !== null) && (
+                          <Button
+                            size="touch"
+                            variant="outline"
+                            onClick={() => {
+                              setQuery("");
+                              setCategoryId(null);
+                              // This button goes away with the empty result.
+                              document.getElementById("register-search")?.focus();
+                            }}
+                          >
+                            {t("register.showAll")}
+                          </Button>
+                        )}
+                      </div>
                     ) : (
                       <ul
                         aria-label={t("register.products")}
@@ -2136,29 +2224,136 @@ export function Register({ orgId }: { orgId: string }) {
         }
         cart={
           <>
-            <p
-              role="status"
-              className={
-                message.text
-                  ? "border-solid-border bg-paper mb-3 rounded-lg border-2 p-2 text-sm font-medium"
-                  : "sr-only"
-              }
-            >
-              {message.text}
-            </p>
             <p role="status" className="sr-only">
               {priced &&
                 t("register.status", { count: itemCount, total: formatCents(priced.basket.total) })}
             </p>
-            <h2
-              id="register-cart-heading"
-              tabIndex={-1}
-              className="mb-3 text-lg font-semibold outline-offset-4"
-            >
-              {t("register.cart")}
-            </h2>
-            {/* Everything above the totals scrolls together, so the tab controls can never squeeze the lines out. */}
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            {/* The message sits beside the heading, so it never pushes the lines down. */}
+            <div className="mb-2 flex min-h-9 shrink-0 items-center justify-between gap-3">
+              <div className={activeTab ? "min-w-28 flex-1" : "shrink-0"}>
+                <h2
+                  id="register-cart-heading"
+                  tabIndex={-1}
+                  className={cn(
+                    "scroll-mt-4 font-semibold outline-offset-4",
+                    activeTab ? "text-muted-foreground text-sm" : "text-lg",
+                  )}
+                >
+                  {t("register.cart")}
+                </h2>
+                {activeTab && (
+                  <p className="leading-tight font-semibold break-words">
+                    {activeTab.part
+                      ? t("tables.onTablePart", { name: activeTab.tableName, part: activeTab.part })
+                      : t("tables.onTable", {
+                          name: activeTab.tableName,
+                          covers: activeTab.covers,
+                        })}
+                  </p>
+                )}
+              </div>
+              <p
+                role="status"
+                className={
+                  message.text
+                    ? "border-solid-border bg-paper min-w-0 rounded-lg border px-2 py-1 text-sm font-medium break-words"
+                    : "sr-only"
+                }
+              >
+                {/* A new node each time, so the same message twice is read out twice. */}
+                <span key={message.n}>{message.text}</span>
+              </p>
+            </div>
+            {/* A table's actions stay put; only the lines below them scroll. */}
+            {activeTab && (
+              <div className="mb-3 grid shrink-0 grid-cols-3 gap-2 sm:grid-cols-6">
+                <Button
+                  size="tool"
+                  className="min-w-12 px-0.5"
+                  variant="outline"
+                  onClick={() => void sendCourse(false)}
+                >
+                  <SendIcon aria-hidden /> {t("tab.send")}
+                </Button>
+                <Button
+                  size="tool"
+                  className="min-w-12 px-0.5"
+                  variant="outline"
+                  aria-label={t("tab.fireNext")}
+                  onClick={() => void sendCourse(true)}
+                >
+                  <FlameIcon aria-hidden /> {t("tab.fireNextShort")}
+                </Button>
+                {/* Nothing ordered yet: there is no bill, but the table can be let go. */}
+                {cart.lines.length === 0 ? (
+                  <Button
+                    size="tool"
+                    className="min-w-12 px-0.5"
+                    variant={confirmRelease ? "default" : "outline"}
+                    onClick={() => {
+                      if (confirmRelease) void releaseTable();
+                      else {
+                        setConfirmRelease(true);
+                        say(t("tab.releaseConfirm", { name: activeTab.tableName }));
+                      }
+                    }}
+                  >
+                    <DoorOpenIcon aria-hidden />
+                    {confirmRelease ? t("tab.releaseYes") : t("tab.release")}
+                  </Button>
+                ) : (
+                  <Button
+                    size="tool"
+                    className="min-w-12 px-0.5"
+                    variant="outline"
+                    onClick={() => void billTab()}
+                  >
+                    <ReceiptTextIcon aria-hidden /> {t("tab.bill")}
+                  </Button>
+                )}
+                <Button
+                  size="tool"
+                  className="min-w-12 px-0.5"
+                  variant="outline"
+                  aria-disabled={splitLocked}
+                  onClick={() =>
+                    splitLocked ? say(t("move.splitBlocked")) : setDialog({ kind: "move" })
+                  }
+                >
+                  <ArrowLeftRightIcon aria-hidden /> {t("tab.move")}
+                </Button>
+                {/* A table eats in unless told otherwise, so one on/off button is enough here. */}
+                <Button
+                  size="tool"
+                  className="min-w-12 px-0.5"
+                  variant={cart.mode === "take_away" ? "default" : "outline"}
+                  aria-pressed={cart.mode === "take_away"}
+                  onClick={() =>
+                    dispatch({
+                      type: "mode",
+                      mode: cart.mode === "take_away" ? "eat_in" : "take_away",
+                    })
+                  }
+                >
+                  {cart.mode === "take_away" ? (
+                    <CheckIcon aria-hidden />
+                  ) : (
+                    <ShoppingBagIcon aria-hidden />
+                  )}
+                  {t("register.takeAway")}
+                </Button>
+                <Button
+                  size="tool"
+                  className="min-w-12 px-0.5"
+                  variant="outline"
+                  onClick={leaveTab}
+                >
+                  <LayoutGridIcon aria-hidden />
+                  {t("tables.backToTables")}
+                </Button>
+              </div>
+            )}
+            <div ref={linesBox} className="flex-1 overflow-y-auto lg:min-h-28">
               {showMap && (
                 <p className="text-muted-foreground mb-3 text-sm">{t("tables.pickTable")}</p>
               )}
@@ -2177,110 +2372,7 @@ export function Register({ orgId }: { orgId: string }) {
                   {t("tables.backToTables")}
                 </Button>
               )}
-              {activeTab && (
-                <div className="mb-3 flex flex-col gap-2">
-                  <p className="font-semibold">
-                    {activeTab.part
-                      ? t("tables.onTablePart", { name: activeTab.tableName, part: activeTab.part })
-                      : t("tables.onTable", {
-                          name: activeTab.tableName,
-                          covers: activeTab.covers,
-                        })}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span id="seat-label" className="text-sm font-medium">
-                      {t("tab.seat")}
-                    </span>
-                    <Button
-                      size="icon-touch"
-                      variant="outline"
-                      aria-label={t("tab.seatPrev")}
-                      onClick={() => {
-                        const n = Math.max(1, seat - 1);
-                        setSeat(n);
-                        say(t("tab.seatValue", { n }));
-                      }}
-                    >
-                      <MinusIcon aria-hidden />
-                    </Button>
-                    <span
-                      aria-labelledby="seat-label"
-                      className="min-w-8 text-center text-lg font-semibold tabular-nums"
-                    >
-                      {seat}
-                    </span>
-                    <Button
-                      size="icon-touch"
-                      variant="outline"
-                      aria-label={t("tab.seatNext")}
-                      onClick={() => {
-                        const n = Math.min(activeTab.covers, seat + 1);
-                        setSeat(n);
-                        say(t("tab.seatValue", { n }));
-                      }}
-                    >
-                      <PlusIcon aria-hidden />
-                    </Button>
-                  </div>
-                  <div role="group" aria-label={t("tab.course")} className="grid grid-cols-4 gap-2">
-                    {[1, 2, 3, 4].map((n) => (
-                      <Button
-                        key={n}
-                        size="touch"
-                        variant={course === n ? "default" : "outline"}
-                        aria-pressed={course === n}
-                        onClick={() => setCourse(n)}
-                      >
-                        {course === n && <CheckIcon aria-hidden />}
-                        {t("tab.courseValue", { n })}
-                      </Button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button size="touch" variant="outline" onClick={() => void sendCourse(false)}>
-                      <SendIcon aria-hidden /> {t("tab.send")}
-                    </Button>
-                    <Button size="touch" variant="outline" onClick={() => void sendCourse(true)}>
-                      <FlameIcon aria-hidden /> {t("tab.fireNext")}
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <Button size="touch" variant="outline" onClick={() => void billTab()}>
-                      <ReceiptTextIcon aria-hidden /> {t("tab.bill")}
-                    </Button>
-                    <Button
-                      size="touch"
-                      variant="outline"
-                      aria-disabled={splitLocked}
-                      onClick={() =>
-                        splitLocked ? say(t("move.splitBlocked")) : setDialog({ kind: "move" })
-                      }
-                    >
-                      <ArrowLeftRightIcon aria-hidden /> {t("tab.move")}
-                    </Button>
-                    {cart.lines.length === 0 ? (
-                      <Button
-                        size="touch"
-                        variant={confirmRelease ? "default" : "outline"}
-                        onClick={() => {
-                          if (confirmRelease) void releaseTable();
-                          else {
-                            setConfirmRelease(true);
-                            say(t("tab.releaseConfirm", { name: activeTab.tableName }));
-                          }
-                        }}
-                      >
-                        {confirmRelease ? t("tab.releaseYes") : t("tab.release")}
-                      </Button>
-                    ) : (
-                      <Button size="touch" variant="outline" onClick={leaveTab}>
-                        {t("tables.backToTables")}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )}
-              {preset?.register.eatInToggle && (
+              {preset?.register.eatInToggle && !activeTab && (
                 <div
                   role="group"
                   aria-label={t("register.serviceMode")}
@@ -2304,8 +2396,8 @@ export function Register({ orgId }: { orgId: string }) {
                 </div>
               )}
               {preset?.register.orderName && (
-                <div className="mb-3 flex flex-col gap-1 text-sm">
-                  <label htmlFor="order-name" className="font-medium">
+                <div className="mb-3 grid grid-cols-[auto_1fr] items-center gap-x-3 text-sm">
+                  <label htmlFor="order-name" className="max-w-24 leading-tight font-medium">
                     {t("register.orderName")}
                   </label>
                   <Input
@@ -2317,7 +2409,7 @@ export function Register({ orgId }: { orgId: string }) {
                     value={cart.orderName ?? ""}
                     onChange={(e) => dispatch({ type: "orderName", name: e.target.value })}
                   />
-                  <span id="order-name-hint" className="text-muted-foreground text-xs">
+                  <span id="order-name-hint" className="sr-only">
                     {t("register.orderNameHint")}
                   </span>
                 </div>
@@ -2327,131 +2419,142 @@ export function Register({ orgId }: { orgId: string }) {
                   <p className="text-muted-foreground">{t("register.cartEmpty")}</p>
                 ) : (
                   <ul className="bg-paper receipt-edge border-input rounded-t-xl border border-b-0 font-mono">
-                    {cart.lines.map((l, i) => (
-                      <li
-                        key={l.id}
-                        className="border-border flex flex-col gap-2 border-dashed p-3 not-last:border-b-2"
-                      >
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-medium">{l.name}</span>
-                          <span
-                            aria-hidden
-                            className="border-muted-foreground/60 flex-1 border-b-2 border-dotted"
-                          />
-                          <span className="font-semibold tabular-nums">
-                            {priced ? formatCents(lineTotal(priced, priced.itemIndex[i]!)) : ""}
-                          </span>
-                        </div>
-                        {(l.modifiers.length > 0 || l.serial || l.discount || activeTab) && (
-                          <p className="text-muted-foreground text-xs">
-                            {[
-                              activeTab
-                                ? t("tab.lineInfo", { seat: l.seat ?? 1, course: l.course ?? 1 })
+                    {cart.lines.map((l, i) => {
+                      const info = (l.modifiers.length > 0 ||
+                        l.serial ||
+                        l.discount ||
+                        activeTab) && (
+                        <p className="text-muted-foreground text-xs">
+                          {[
+                            activeTab
+                              ? t("tab.lineInfo", { seat: l.seat ?? 1, course: l.course ?? 1 })
+                              : "",
+                            l.sentAt
+                              ? t("tab.sent")
+                              : activeTab && (l.course ?? 1) > Math.max(1, activeTab.firedCourse)
+                                ? t("tab.held")
                                 : "",
-                              l.sentAt
-                                ? t("tab.sent")
-                                : activeTab && (l.course ?? 1) > Math.max(1, activeTab.firedCourse)
-                                  ? t("tab.held")
-                                  : "",
-                              ...l.modifiers.map((m) => m.name),
-                              l.serial ? `${t("register.serialTitle")}: ${l.serial}` : "",
-                              l.discount ? t("register.line.discounted") : "",
-                              l.qty > 1 ? `${l.qty} × ${formatCents(unitWithModifiers(l))}` : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        )}
-                        <AllergenBadge codes={l.allergens ?? []} />
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="icon-touch"
-                            variant="outline"
-                            aria-label={t("register.decrease", { name: l.name })}
-                            aria-disabled={!!l.sentAt}
-                            onClick={() => {
-                              if (l.sentAt) return say(t("tab.sentLocked", { name: l.name }));
-                              dispatch({ type: "qty", id: l.id, delta: -1 });
-                              // Taking the last one removes the line, and this button with it.
-                              if (l.qty === 1 && !l.sentAt) {
-                                say(t("register.removed", { name: l.name }));
-                                focusCart();
-                              }
-                            }}
-                          >
-                            <MinusIcon aria-hidden />
-                          </Button>
-                          <span className="min-w-8 text-center text-lg font-semibold tabular-nums">
-                            <span aria-hidden>{l.qty}</span>
-                            <span className="sr-only">
-                              {t("register.qty", { name: l.name })} {l.qty}
+                            ...l.modifiers.map((m) => m.name),
+                            l.serial ? `${t("register.serialTitle")}: ${l.serial}` : "",
+                            l.discount ? t("register.line.discounted") : "",
+                            l.qty > 1 ? `${l.qty} × ${formatCents(unitWithModifiers(l))}` : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      );
+                      return (
+                        <li
+                          key={l.id}
+                          data-line={l.id}
+                          className="border-border flex flex-col border-dashed px-3 py-2 not-last:border-b-2"
+                        >
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-medium">{l.name}</span>
+                            <span
+                              aria-hidden
+                              className="border-muted-foreground/60 flex-1 border-b-2 border-dotted"
+                            />
+                            <span className="font-semibold tabular-nums">
+                              {priced ? formatCents(lineTotal(priced, priced.itemIndex[i]!)) : ""}
                             </span>
-                          </span>
-                          <Button
-                            size="icon-touch"
-                            variant="outline"
-                            aria-label={t("register.increase", { name: l.name })}
-                            aria-disabled={!!l.sentAt}
-                            onClick={() => {
-                              if (l.sentAt) return say(t("tab.sentLocked", { name: l.name }));
-                              dispatch({ type: "qty", id: l.id, delta: 1 });
-                            }}
-                          >
-                            <PlusIcon aria-hidden />
-                          </Button>
-                          <Button
-                            size="icon-touch"
-                            variant="outline"
-                            className="ml-auto"
-                            aria-label={t("register.discountLine", { name: l.name })}
-                            onClick={() => setDialog({ kind: "discount", target: l.id })}
-                          >
-                            <PercentIcon aria-hidden />
-                          </Button>
-                          {l.sentAt ? (
-                            <Button
-                              size="touch"
-                              variant="outline"
-                              aria-label={t("tab.voidLine", { name: l.name })}
-                              onClick={() =>
-                                setDialog({
-                                  kind: "override",
-                                  ask: { kind: "voidItem", lineId: l.id },
-                                })
-                              }
-                            >
-                              <Trash2Icon aria-hidden /> {t("tab.void")}
-                            </Button>
-                          ) : (
+                          </div>
+                          {!l.sentAt && info}
+                          <AllergenBadge codes={l.allergens ?? []} />
+                          <div className="flex items-center gap-2">
+                            {l.sentAt ? (
+                              // Already with the kitchen: no quantity to change, only Void. The freed
+                              // space takes the details, so a sent line is one row shorter.
+                              <div className="min-w-0 flex-1">{info}</div>
+                            ) : (
+                              <>
+                                <Button
+                                  size="icon-touch"
+                                  variant="outline"
+                                  aria-label={t("register.decrease", { name: l.name })}
+                                  onClick={() => {
+                                    dispatch({ type: "qty", id: l.id, delta: -1 });
+                                    // Taking the last one removes the line, and this button with it.
+                                    if (l.qty === 1) {
+                                      say(t("register.removed", { name: l.name }));
+                                      focusCart();
+                                    }
+                                  }}
+                                >
+                                  <MinusIcon aria-hidden />
+                                </Button>
+                                <span className="min-w-8 text-center text-lg font-semibold tabular-nums">
+                                  <span aria-hidden>{l.qty}</span>
+                                  <span className="sr-only">
+                                    {t("register.qty", { name: l.name })} {l.qty}
+                                  </span>
+                                </span>
+                                <Button
+                                  size="icon-touch"
+                                  variant="outline"
+                                  aria-label={t("register.increase", { name: l.name })}
+                                  onClick={() => {
+                                    dispatch({ type: "qty", id: l.id, delta: 1 });
+                                  }}
+                                >
+                                  <PlusIcon aria-hidden />
+                                </Button>
+                              </>
+                            )}
                             <Button
                               size="icon-touch"
-                              variant="ghost"
-                              aria-label={t("register.remove", { name: l.name })}
-                              onClick={() => {
-                                dispatch({ type: "remove", id: l.id });
-                                say(t("register.removed", { name: l.name }));
-                                focusCart();
-                              }}
+                              variant="outline"
+                              className="ml-auto"
+                              aria-label={t("register.discountLine", { name: l.name })}
+                              onClick={() => setDialog({ kind: "discount", target: l.id })}
                             >
-                              <Trash2Icon aria-hidden />
+                              <PercentIcon aria-hidden />
                             </Button>
-                          )}
-                        </div>
-                      </li>
-                    ))}
+                            {l.sentAt ? (
+                              <Button
+                                size="touch"
+                                variant="outline"
+                                aria-label={t("tab.voidLine", { name: l.name })}
+                                onClick={() =>
+                                  setDialog({
+                                    kind: "override",
+                                    ask: { kind: "voidItem", lineId: l.id },
+                                  })
+                                }
+                              >
+                                <Trash2Icon aria-hidden /> {t("tab.void")}
+                              </Button>
+                            ) : (
+                              <Button
+                                size="icon-touch"
+                                variant="ghost"
+                                aria-label={t("register.remove", { name: l.name })}
+                                onClick={() => {
+                                  dispatch({ type: "remove", id: l.id });
+                                  say(t("register.removed", { name: l.name }));
+                                  focusCart();
+                                }}
+                              >
+                                <Trash2Icon aria-hidden />
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
             </div>
-            <div className="mt-3 flex flex-col gap-3">
+            <div className="mt-3 flex shrink-0 flex-col gap-3">
               {pricing === "error" && (
                 <p role="alert" className="text-destructive text-sm">
                   {t("register.noCatalogue")}
                 </p>
               )}
-              <dl className="flex flex-col gap-1 text-sm tabular-nums">
+              <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
                 {(vatShown ? priced?.basket.vatByRate : undefined)?.map((r) => (
-                  <div key={r.rateBp} className="text-muted-foreground flex justify-between">
+                  <div key={r.rateBp} className="text-muted-foreground flex gap-2">
                     <dt>
                       {t("register.vatIncluded")} {ratePercent(r.rateBp)}
                     </dt>
@@ -2459,61 +2562,69 @@ export function Register({ orgId }: { orgId: string }) {
                   </div>
                 ))}
                 {priced && priced.basket.serviceChargeTotal > 0 && (
-                  <div className="text-muted-foreground flex justify-between">
+                  <div className="text-muted-foreground flex gap-2">
                     <dt>{t("tab.serviceCharge", { percent: ratePercent(cart.serviceBp ?? 0) })}</dt>
                     <dd>{formatCents(priced.basket.serviceChargeTotal)}</dd>
                   </div>
                 )}
                 {priced && priced.basket.nonVatTotal !== 0 && (
-                  <div className="text-muted-foreground flex justify-between">
+                  <div className="text-muted-foreground flex gap-2">
                     <dt>{t("register.deposit")}</dt>
                     <dd>{formatCents(priced.basket.nonVatTotal)}</dd>
                   </div>
                 )}
-                <div className="border-solid-border flex items-baseline justify-between border-t-2 pt-2">
+                <div className="border-solid-border flex w-full items-baseline justify-between border-t-2 pt-2">
                   <dt className="text-heading font-display font-semibold">{t("register.total")}</dt>
                   <dd className="font-display text-amount font-semibold">{formatCents(due)}</dd>
                 </div>
               </dl>
-              <div className="grid grid-cols-3 gap-2">
+              {/* One row of actions; with a customer on the sale their name gets a row of its own.
+                  Same parent both ways, so the Customer button keeps its focus. */}
+              <div className="grid grid-cols-12 gap-2">
                 <Button
-                  size="touch"
+                  size="tool"
                   variant="outline"
+                  className={actionSpan}
                   disabled={cart.lines.length === 0}
                   onClick={park}
                 >
                   <PauseIcon aria-hidden /> {t("register.park")}
                 </Button>
                 <Button
-                  size="touch"
+                  size="tool"
                   variant="outline"
+                  className={actionSpan}
                   onClick={() => setDialog({ kind: "parked" })}
                 >
+                  <HistoryIcon aria-hidden />
                   {parkedCount > 0
                     ? t("register.recallCount", { count: parkedCount })
                     : t("register.recall")}
                 </Button>
                 <Button
-                  size="touch"
+                  size="tool"
                   variant="outline"
+                  className={actionSpan}
                   disabled={cart.lines.length === 0}
                   onClick={() => setDialog({ kind: "discount", target: "basket" })}
                 >
                   <PercentIcon aria-hidden /> {t("register.discount")}
                 </Button>
-              </div>
-              <div className="flex gap-2">
                 <Button
-                  size="touch"
+                  size="tool"
                   variant="outline"
-                  className="min-w-0 flex-1 justify-start"
+                  className={
+                    customer
+                      ? "col-span-9 min-h-12 min-w-0 flex-row justify-start px-3"
+                      : "col-span-3"
+                  }
                   ref={customerButton}
                   aria-haspopup="dialog"
                   title={customer ? customer.name : undefined}
                   onClick={() => setDialog({ kind: "customer" })}
                 >
                   <UserRoundIcon aria-hidden />
-                  <span className="truncate">
+                  <span className="max-w-full truncate">
                     {customer
                       ? t("till.customer.buttonNamed", { name: customer.name })
                       : t("till.customer.button")}
@@ -2521,8 +2632,9 @@ export function Register({ orgId }: { orgId: string }) {
                 </Button>
                 {customer ? (
                   <Button
-                    size="touch"
+                    size="tool"
                     variant="outline"
+                    className="col-span-3 min-h-12"
                     onClick={() => {
                       setCustomer(null);
                       say(t("till.customer.cleared"));
@@ -2548,10 +2660,22 @@ export function Register({ orgId }: { orgId: string }) {
         }
         bar={
           <>
-            <p className="font-display text-title font-semibold tabular-nums">{formatCents(due)}</p>
+            {/* The cart, with its message, may be off screen here: repeat it where the eye is
+                (drawn by CSS, so the text itself is on the page once). */}
+            {message.text && (
+              <p
+                aria-hidden
+                data-message={message.text}
+                className="w-full text-sm font-medium break-words before:content-[attr(data-message)]"
+              />
+            )}
+            {/* Below 1024 px the lines are under the products: this jumps to them. */}
+            <Button size="touch" variant="outline" className="shrink-0" onClick={focusCart}>
+              {t("register.viewSale", { count: itemCount })}
+            </Button>
             <Button
               size="pay"
-              className="flex-1"
+              className="min-w-0 flex-1 basis-32 px-3"
               disabled={!canPay && !readOnly}
               aria-disabled={readOnly || undefined}
               aria-describedby={readOnly ? "read-only-notice" : undefined}
@@ -2566,7 +2690,7 @@ export function Register({ orgId }: { orgId: string }) {
       {shift === undefined && dialog === null && !!till && (
         <OpenShiftDialog onOpen={(f) => void openShiftNow(f)} onLock={() => setCashier(null)} />
       )}
-      <PrintArea job={printJob} cols={printer.cols} logo={data?.logo} />
+      <PrintArea job={printJob} cols={printer.cols} />
     </IdleWarningContext.Provider>
   );
 }

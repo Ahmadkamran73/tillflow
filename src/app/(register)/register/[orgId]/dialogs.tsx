@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, ClockIcon } from "lucide-react";
+import { cn } from "cn";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,12 +82,18 @@ export function Modal({
   title,
   description,
   descriptionClassName,
+  className,
+  focusWindow = false,
   onClose,
   children,
 }: {
   title: string;
   description?: string;
   descriptionClassName?: string;
+  /** Extra classes for the window, e.g. a wider one for the payment form. */
+  className?: string;
+  /** Start on the window itself, where its first button would act at once on a stray Enter. */
+  focusWindow?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -106,7 +113,11 @@ export function Modal({
       <DialogContent
         showCloseButton={false}
         ref={popup}
-        className="surface-solid max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+        initialFocus={focusWindow ? popup : undefined}
+        className={cn(
+          "surface-solid max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md",
+          className,
+        )}
       >
         <DialogHeader>
           <DialogTitle className="text-heading">{title}</DialogTitle>
@@ -204,7 +215,9 @@ export function ModifierPicker({
             <legend className="font-semibold">{g.name}</legend>
             <p className="text-muted-foreground text-sm">
               {g.min > 0
-                ? t("register.modifierRule", { min: g.min, max: g.max })
+                ? g.min === g.max
+                  ? t("register.modifierExact", { count: g.max })
+                  : t("register.modifierRule", { min: g.min, max: g.max })
                 : t("register.modifierMax", { max: g.max })}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -234,7 +247,7 @@ export function ModifierPicker({
         ))}
       </div>
       {missing && (
-        <p role="status" className="text-destructive text-sm">
+        <p role="status" className="text-sm font-medium">
           {t("register.modifierNeed", { min: missing.min, group: missing.name })}
         </p>
       )}

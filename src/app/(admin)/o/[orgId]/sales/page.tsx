@@ -139,7 +139,10 @@ export default async function SalesPage({
     <section className="flex max-w-5xl flex-col gap-4">
       <h1 className="text-title font-semibold tracking-tight">{t("sales.title")}</h1>
       <p>
-        <Link href={`/o/${orgId}/sales/attention`} className="font-medium underline">
+        <Link
+          href={`/o/${orgId}/sales/attention`}
+          className="inline-flex min-h-12 items-center font-medium underline"
+        >
           {open > 0 ? t("sales.attentionLink", { count: open }) : t("sales.attentionNone")}
         </Link>
       </p>
@@ -153,102 +156,204 @@ export default async function SalesPage({
           </Link>
         </p>
       )}
-      <section aria-labelledby="by-tender" className="surface-panel flex flex-col gap-3 p-5">
-        <h2 id="by-tender" className="font-display text-heading font-semibold">
-          {t("sales.byTender")}
-        </h2>
-        <p className="text-muted-foreground text-sm">{t("sales.byTenderNote")}</p>
-        {byTender.length === 0 ? (
-          <p className="text-sm">{t("sales.byTenderNone")}</p>
-        ) : (
-          <div
-            className="overflow-x-auto [&>div]:overflow-visible"
-            role="region"
-            tabIndex={0}
-            aria-label={t("sales.byTender")}
-          >
-            <Table>
-              <caption className="sr-only">{t("sales.byTender")}</caption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">{t("sales.tender.type")}</TableHead>
-                  <TableHead scope="col" className="text-right">
-                    {t("sales.tender.count")}
-                  </TableHead>
-                  <TableHead scope="col" className="text-right">
-                    {t("sales.tender.amount")}
-                  </TableHead>
-                  <TableHead scope="col" className="text-right">
-                    {t("sales.tender.tips")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {byTender.map((r) => (
-                  <TableRow key={`${r.method}-${r.label}`}>
-                    <TableCell>{r.label}</TableCell>
-                    <TableCell className="text-right tabular-nums">{Number(r.payments)}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatCents(Number(r.amount_cents))}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatCents(Number(r.tip_cents))}
-                    </TableCell>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section aria-labelledby="by-tender" className="surface-panel flex flex-col gap-3 p-5">
+          <h2 id="by-tender" className="font-display text-heading font-semibold">
+            {t("sales.byTender")}
+          </h2>
+          <p className="text-muted-foreground text-sm">{t("sales.byTenderNote")}</p>
+          {byTender.length === 0 ? (
+            <p className="text-sm">{t("sales.byTenderNone")}</p>
+          ) : (
+            <div
+              className="overflow-x-auto [&>div]:overflow-visible"
+              role="region"
+              tabIndex={0}
+              aria-label={t("sales.byTender")}
+            >
+              <Table>
+                <caption className="sr-only">{t("sales.byTender")}</caption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">{t("sales.tender.type")}</TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("sales.tender.count")}
+                    </TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("sales.tender.amount")}
+                    </TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("sales.tender.tips")}
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </section>
-      <section aria-labelledby="refunds-today" className="surface-panel flex flex-col gap-3 p-5">
-        <h2 id="refunds-today" className="font-display text-heading font-semibold">
-          {t("sales.refundsByTender")}
-        </h2>
-        <p className="text-muted-foreground text-sm">{t("sales.refundsByTenderNote")}</p>
-        {refundsByTender.length === 0 ? (
-          <p className="text-sm">{t("sales.refundsByTenderNone")}</p>
-        ) : (
-          <div
-            className="overflow-x-auto [&>div]:overflow-visible"
-            role="region"
-            tabIndex={0}
-            aria-label={t("sales.refundsByTender")}
-          >
-            <Table>
-              <caption className="sr-only">{t("sales.refundsByTender")}</caption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">{t("sales.tender.type")}</TableHead>
-                  <TableHead scope="col" className="text-right">
-                    {t("sales.tender.count")}
-                  </TableHead>
-                  <TableHead scope="col" className="text-right">
-                    {t("sales.refund.amount")}
-                  </TableHead>
-                  <TableHead scope="col" className="text-right">
-                    {t("sales.tender.tips")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {refundsByTender.map((r) => (
-                  <TableRow key={`${r.method}-${r.label}`}>
-                    <TableCell>{r.label}</TableCell>
-                    <TableCell className="text-right tabular-nums">{Number(r.refunds)}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatCents(Number(r.amount_cents))}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatCents(Number(r.tip_cents))}
-                    </TableCell>
+                </TableHeader>
+                <TableBody>
+                  {byTender.map((r) => (
+                    <TableRow key={`${r.method}-${r.label}`}>
+                      <TableCell>{r.label}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {Number(r.payments)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatCents(Number(r.amount_cents))}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatCents(Number(r.tip_cents))}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </section>
+        <section aria-labelledby="refunds-today" className="surface-panel flex flex-col gap-3 p-5">
+          <h2 id="refunds-today" className="font-display text-heading font-semibold">
+            {t("sales.refundsByTender")}
+          </h2>
+          <p className="text-muted-foreground text-sm">{t("sales.refundsByTenderNote")}</p>
+          {refundsByTender.length === 0 ? (
+            <p className="text-sm">{t("sales.refundsByTenderNone")}</p>
+          ) : (
+            <div
+              className="overflow-x-auto [&>div]:overflow-visible"
+              role="region"
+              tabIndex={0}
+              aria-label={t("sales.refundsByTender")}
+            >
+              <Table>
+                <caption className="sr-only">{t("sales.refundsByTender")}</caption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">{t("sales.tender.type")}</TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("sales.tender.count")}
+                    </TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("sales.refund.amount")}
+                    </TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("sales.tender.tips")}
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {refundsByTender.map((r) => (
+                    <TableRow key={`${r.method}-${r.label}`}>
+                      <TableCell>{r.label}</TableCell>
+                      <TableCell className="text-right tabular-nums">{Number(r.refunds)}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatCents(Number(r.amount_cents))}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatCents(Number(r.tip_cents))}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </section>
+      </div>
+      <h2 id="sales-list" className="font-display text-heading font-semibold">
+        {t("sales.latest")}
+      </h2>
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          {t("sales.day")}
+          <input
+            type="date"
+            name="day"
+            required
+            defaultValue={day ?? ""}
+            className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-12 rounded-lg border px-2.5 text-base outline-none focus-visible:ring-3"
+          />
+        </label>
+        <Button type="submit" size="touch" variant="outline">
+          {t("sales.dayShow")}
+        </Button>
+        {day && (
+          <Link href={`/o/${orgId}/sales`} className="inline-flex min-h-12 items-center underline">
+            {t("sales.dayClear")}
+          </Link>
         )}
-      </section>
+      </form>
+      <p className="text-muted-foreground text-sm">
+        {day
+          ? t((sales.data ?? []).length === listSize ? "sales.dayCapped" : "sales.dayNote", {
+              count: (sales.data ?? []).length,
+              day: day.split("-").reverse().join("/"),
+            })
+          : t("sales.latestNote")}
+      </p>
+      {day && (sales.data ?? []).length === 0 ? (
+        <p>{t("sales.dayNone")}</p>
+      ) : (sales.data ?? []).length === 0 ? (
+        <div className="surface-panel p-8 text-center">
+          <h3 className="font-display text-heading font-semibold">{t("sales.empty")}</h3>
+          <p className="text-muted-foreground mt-1 text-sm">{t("sales.emptyBody")}</p>
+        </div>
+      ) : (
+        <div
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
+          role="region"
+          tabIndex={0}
+          aria-label={t("sales.title")}
+        >
+          <Table>
+            <caption className="sr-only">{t("sales.title")}</caption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">{t("sales.col.receipt")}</TableHead>
+                <TableHead scope="col">{t("sales.col.time")}</TableHead>
+                <TableHead scope="col" className="text-right">
+                  {t("sales.col.vat")}
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  {t("sales.col.total")}
+                </TableHead>
+                <TableHead scope="col">{t("sales.col.check")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(sales.data ?? []).map((s) => (
+                <TableRow key={s.id}>
+                  <TableCell className="font-mono">
+                    <Link
+                      href={`/o/${orgId}/sales/${s.id}`}
+                      className="inline-flex min-h-12 items-center underline"
+                    >
+                      {receiptNo(
+                        tills.get(s.register_id as string) ?? "Till",
+                        s.receipt_seq as number,
+                      )}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{time.format(new Date(s.completed_at as string))}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {formatCents(s.vat_cents as number)}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {formatCents(s.amount_due_cents as number)}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {((s.review_flags as string[] | null) ?? []).length > 0 ? (
+                      <Link href={`/o/${orgId}/sales/review`} className="underline">
+                        {(s.review_flags as string[])
+                          .map((f) => t(`sales.flag.${f as ReviewFlag}`))
+                          .join("; ")}
+                      </Link>
+                    ) : (
+                      t("sales.flag.none")
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
       <section aria-labelledby="refunds-list" className="surface-panel flex flex-col gap-3 p-5">
         <h2 id="refunds-list" className="font-display text-heading font-semibold">
           {t("sales.refunds")}
@@ -339,101 +444,6 @@ export default async function SalesPage({
           </div>
         )}
       </section>
-      <form method="get" className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t("sales.day")}
-          <input
-            type="date"
-            name="day"
-            required
-            defaultValue={day ?? ""}
-            className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-12 rounded-lg border px-2.5 text-base outline-none focus-visible:ring-3"
-          />
-        </label>
-        <Button type="submit" size="touch" variant="outline">
-          {t("sales.dayShow")}
-        </Button>
-        {day && (
-          <Link href={`/o/${orgId}/sales`} className="inline-flex min-h-12 items-center underline">
-            {t("sales.dayClear")}
-          </Link>
-        )}
-      </form>
-      <p className="text-muted-foreground text-sm">
-        {day
-          ? t((sales.data ?? []).length === listSize ? "sales.dayCapped" : "sales.dayNote", {
-              count: (sales.data ?? []).length,
-              day: day.split("-").reverse().join("/"),
-            })
-          : t("sales.latestNote")}
-      </p>
-      {day && (sales.data ?? []).length === 0 ? (
-        <p>{t("sales.dayNone")}</p>
-      ) : (sales.data ?? []).length === 0 ? (
-        <div className="surface-panel p-8 text-center">
-          <h2 className="font-display text-heading font-semibold">{t("sales.empty")}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{t("sales.emptyBody")}</p>
-        </div>
-      ) : (
-        <div
-          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
-          role="region"
-          tabIndex={0}
-          aria-label={t("sales.title")}
-        >
-          <Table>
-            <caption className="sr-only">{t("sales.title")}</caption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">{t("sales.col.receipt")}</TableHead>
-                <TableHead scope="col">{t("sales.col.time")}</TableHead>
-                <TableHead scope="col" className="text-right">
-                  {t("sales.col.vat")}
-                </TableHead>
-                <TableHead scope="col" className="text-right">
-                  {t("sales.col.total")}
-                </TableHead>
-                <TableHead scope="col">{t("sales.col.check")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(sales.data ?? []).map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell className="font-mono">
-                    <Link
-                      href={`/o/${orgId}/sales/${s.id}`}
-                      className="inline-flex min-h-12 items-center underline"
-                    >
-                      {receiptNo(
-                        tills.get(s.register_id as string) ?? "Till",
-                        s.receipt_seq as number,
-                      )}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{time.format(new Date(s.completed_at as string))}</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatCents(s.vat_cents as number)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatCents(s.amount_due_cents as number)}
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {((s.review_flags as string[] | null) ?? []).length > 0 ? (
-                      <Link href={`/o/${orgId}/sales/review`} className="underline">
-                        {(s.review_flags as string[])
-                          .map((f) => t(`sales.flag.${f as ReviewFlag}`))
-                          .join("; ")}
-                      </Link>
-                    ) : (
-                      t("sales.flag.none")
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
     </section>
   );
 }

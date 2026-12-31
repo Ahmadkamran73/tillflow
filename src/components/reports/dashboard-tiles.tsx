@@ -5,10 +5,11 @@ import { formatCents, roundHalfUp } from "@/lib/money";
 import type { DashboardData, TopRow } from "@/lib/reports/dashboard";
 
 const label = "text-muted-foreground font-mono text-xs tracking-wide";
-const value = "text-amount font-mono tabular-nums";
+const value = "text-title xl:text-amount font-mono tabular-nums [overflow-wrap:anywhere]";
 
 /** Today is part of a day and last week's is a whole one, so say what last week was, not up or down. */
-const lastWeekText = (weekday: string, shown: string) => t("dash.lastWeekWas", { weekday, value: shown });
+const lastWeekText = (weekday: string, shown: string) =>
+  t("dash.lastWeekWas", { weekday, value: shown });
 
 function TopList({ rows, empty }: { rows: TopRow[]; empty: string }) {
   if (rows.length === 0) return <p className="text-muted-foreground text-sm">{empty}</p>;
@@ -145,9 +146,12 @@ export function DashboardTiles({
       <h2 id="dash-today" className="sr-only">
         {t("dash.today")}
       </h2>
-      <dl className="surface-panel divide-border grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <dl className="surface-panel grid overflow-hidden sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map((tile) => (
-          <div key={tile} className="flex flex-col gap-1 p-5">
+          <div
+            key={tile}
+            className="border-border -mr-px -mb-px flex min-w-0 flex-col gap-1 border-r border-b p-5"
+          >
             <dt className={label}>
               {tile === "fastestMovers" ? t("dash.top") : t(`tile.${tile}`)}
             </dt>

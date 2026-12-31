@@ -36,7 +36,7 @@ export function CoversDialog({
   const limit = Math.min(max, MAX_SEATS);
   const showError = touched && !valid;
   return (
-    <Modal title={t("tab.coversTitle", { name: tableName })} onClose={onClose}>
+    <Modal title={t("tab.coversTitle", { name: tableName })} focusWindow onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -46,10 +46,25 @@ export function CoversDialog({
           if (valid) onOpen(n);
         }}
       >
+        {/* One tap for the usual party; the box below is for bigger ones. */}
+        <div role="group" aria-label={t("tab.coversPick")} className="grid grid-cols-4 gap-2">
+          {Array.from({ length: Math.min(limit, 8) }, (_, i) => i + 1).map((count) => (
+            <Button
+              key={count}
+              type="button"
+              size="touch"
+              variant="outline"
+              className="min-h-14 text-xl font-semibold tabular-nums"
+              aria-label={t(count === 1 ? "tab.coversOpenOne" : "tab.coversOpen", { count })}
+              onClick={() => onOpen(count)}
+            >
+              {count}
+            </Button>
+          ))}
+        </div>
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t("tab.coversLabel")}
           <Input
-            autoFocus
             inputMode="numeric"
             autoComplete="off"
             value={value}

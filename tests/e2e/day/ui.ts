@@ -435,7 +435,7 @@ export async function checkExports(page: Page, screen: Table) {
   const squash = (x: string) => x.replace(/[\s-]+/g, "");
   const title = (await page.getByRole("heading", { level: 1 }).first().innerText()).trim();
   const flat = squash(flowText);
-  expect(flat, `pdf title "${title}"`).toContain(squash(title));
+  expect(flat, `pdf title "${title}"`).toContain(squash(title).toUpperCase());
   for (const h of screen.header) expect(flat, `pdf heading "${h}"`).toContain(squash(h));
   // Every row on screen (and the totals) is printed as ONE row of the PDF, in the same order, with
   // exactly the same text. A whole row is compared, not "contains": a value with a digit added

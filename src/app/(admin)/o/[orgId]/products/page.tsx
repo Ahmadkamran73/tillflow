@@ -145,11 +145,15 @@ export default async function ProductsPage({
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">{t("catalog.col.name")}</TableHead>
-                <TableHead scope="col">{t("catalog.col.category")}</TableHead>
+                <TableHead scope="col" className="max-md:hidden">
+                  {t("catalog.col.category")}
+                </TableHead>
                 <TableHead scope="col" className="text-right">
                   {t("catalog.col.price")}
                 </TableHead>
-                <TableHead scope="col">{t("catalog.col.barcode")}</TableHead>
+                <TableHead scope="col" className="max-md:hidden">
+                  {t("catalog.col.barcode")}
+                </TableHead>
                 <TableHead scope="col" className="text-right">
                   {t("catalog.col.stock")}
                 </TableHead>
@@ -158,7 +162,7 @@ export default async function ProductsPage({
             <TableBody>
               {rows.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="font-medium">
+                  <TableCell className="font-medium max-md:whitespace-normal">
                     <Link
                       href={`/o/${orgId}/products/${p.id}`}
                       className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
@@ -171,7 +175,7 @@ export default async function ProductsPage({
                       </span>
                     ) : null}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="max-md:hidden">
                     {(p.categoryId && categoryName.get(p.categoryId)) || t("catalog.noCategory")}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
@@ -181,7 +185,7 @@ export default async function ProductsPage({
                         ? formatCents(p.minPrice)
                         : `${formatCents(p.minPrice)} – ${formatCents(p.maxPrice!)}`}
                   </TableCell>
-                  <TableCell className="font-mono">{p.barcode ?? ""}</TableCell>
+                  <TableCell className="font-mono max-md:hidden">{p.barcode ?? ""}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
                     {p.trackStock ? p.onHand : t("catalog.untracked")}
                   </TableCell>

@@ -22,19 +22,19 @@ export function RegisterLayout({
         {header}
       </header>
       <main className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[1fr_24rem]">
-        <section className="flex flex-col gap-4 p-4 pb-28 lg:min-h-0 lg:overflow-y-auto lg:pb-4">
+        <section className="flex flex-col gap-4 p-4 pb-28 lg:min-h-0 lg:scroll-pt-20 lg:overflow-y-auto lg:pb-4">
           {tiles}
         </section>
         <section
           aria-labelledby="register-cart-heading"
           className={cn(
-            "bg-muted lg:border-solid-border flex flex-col p-4 pb-28 lg:min-h-0 lg:border-l-2 lg:pb-4",
+            "bg-muted lg:border-solid-border flex flex-col p-4 pb-28 lg:min-h-0 lg:overflow-y-auto lg:border-l-2 lg:pb-4",
           )}
         >
           {cart}
         </section>
       </main>
-      <div className="surface-solid border-t-input fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-0 border-t p-3 lg:hidden">
+      <div className="surface-solid border-t-input fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-3 border-0 border-t p-3 lg:hidden">
         {bar}
       </div>
     </div>

@@ -30,7 +30,7 @@ export const shiftsEnIE = {
   "shifts.report.z": "Z-report {number}",
   "shifts.report.xNote":
     "A live look at the shift so far. Nothing is closed; the figures change as sales arrive.",
-  "shifts.report.zNote": "Closed {time}. This report is saved and can never be changed.",
+  "shifts.report.zNote": "This report is saved and can never be changed.",
   "shifts.report.sales": "Sales",
   "shifts.report.count": "Number of sales",
   "shifts.report.total": "Total taken",
@@ -46,7 +46,9 @@ export const shiftsEnIE = {
   "shifts.report.tenders": "Taken by payment type",
   "shifts.report.refundTenders": "Refunded by payment type",
   "shifts.report.tips": "Card tips (before any returned on voids)",
+  "shifts.report.tipsCol": "Tips",
   "shifts.report.refunds": "Refunds",
+  "shifts.report.refundCount": "Number of refunds",
   "shifts.report.refundTotal": "Paid back",
   "shifts.report.credit": "Exchange credit applied",
   "shifts.report.refundVat": "VAT given back, by rate",
@@ -67,5 +69,5 @@ export const shiftsEnIE = {
   "shifts.report.amount": "Amount",
   "shifts.report.checkTitle": "Check this shift",
   "shifts.report.checkBody":
-    "The till's own figures differed from what the server worked out. The figures on this page are the server's.",
+    "The till's own figures differed from what the server worked out. The figures here are the server's.",
 } as const;

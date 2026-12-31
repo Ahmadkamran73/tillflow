@@ -2,7 +2,7 @@
 export const restaurantEnIE = {
   // Table map
   "tables.title": "Tables",
-  "tables.floor": "Floor {name}",
+  "tables.floor": "{name}",
   "tables.empty": "No tables yet. A manager sets up the floor plan in Settings.",
   "tables.quickSale": "Quick sale (no table)",
   "tables.backToTables": "Back to tables",
@@ -37,6 +37,9 @@ export const restaurantEnIE = {
   // Opening a tab
   "tab.coversTitle": "Open table {name}",
   "tab.coversLabel": "How many guests?",
+  "tab.coversOpen": "Open for {count} guests",
+  "tab.coversOpenOne": "Open for 1 guest",
+  "tab.coversPick": "Number of guests",
   "tab.coversHint": "Between 1 and {max}.",
   "tab.coversError": "Enter a number of guests from 1 to {max}.",
   "tab.open": "Open table",
@@ -45,6 +48,7 @@ export const restaurantEnIE = {
   "tab.pickItem": "Bill {part} · {amount}",
 
   // Seat and course
+  "tab.nextItem": "Next item is for",
   "tab.seat": "Seat",
   "tab.seatNext": "Next seat",
   "tab.seatPrev": "Previous seat",
@@ -54,7 +58,6 @@ export const restaurantEnIE = {
   "tab.lineInfo": "Seat {seat} · Course {course}",
   "tab.sent": "Sent",
   "tab.void": "Void",
-  "tab.sentLocked": "{name} is already sent. Use Void to take it off.",
   "tab.voidLine": "Void {name}",
   "tab.voidReason":
     "Taking {name} off an order already sent to the kitchen needs a manager or owner PIN.",
@@ -65,6 +68,7 @@ export const restaurantEnIE = {
   // Send, fire, bill
   "tab.send": "Send",
   "tab.fireNext": "Fire next course",
+  "tab.fireNextShort": "Fire next",
   "tab.sent.done": "Sent {count} items for course {course}.",
   "tab.sent.nothing": "Nothing to send.",
   "tab.sent.noFireable": "No later course is waiting.",

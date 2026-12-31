@@ -112,6 +112,11 @@ test("selling waits for a shift; X-report; cash in/out; close 2.00 short prints 
     /Over \/ short: Short .*2\.00/,
   );
   await expect.poll(() => printCount()).toBeGreaterThan(printsBefore);
+  // It prints as the same formatted document as a receipt, not as plain text.
+  const printed = page.locator("#print-receipt");
+  await expect(printed.locator("header")).toContainText("Z-report");
+  await expect(printed.getByText("Cash drawer")).toHaveCount(1);
+  await expect(printed.locator("pre")).toHaveCount(0);
   await page.getByRole("button", { name: "Done" }).click();
 
   // Selling is blocked again until a new shift opens.

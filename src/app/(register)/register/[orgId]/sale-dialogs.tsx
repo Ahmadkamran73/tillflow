@@ -44,7 +44,12 @@ export function DoneDialog({
     <Modal
       title={t("register.complete")}
       description={t("register.change", { amount: formatCents(change) })}
-      descriptionClassName="text-foreground text-heading font-semibold tabular-nums"
+      descriptionClassName={
+        // Change to hand back is the one number the cashier needs now: make it readable at arm's length.
+        change > 0
+          ? "text-foreground font-display text-[2.5rem] leading-tight font-semibold tabular-nums"
+          : "text-foreground text-xl font-semibold tabular-nums"
+      }
       onClose={() => {}}
     >
       {warning && (
@@ -53,7 +58,7 @@ export function DoneDialog({
         </p>
       )}
       <LiveStatus text={status} className="text-muted-foreground text-sm" />
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2">
         <Button type="button" size="touch" variant="outline" onClick={onPrint}>
           <PrinterIcon aria-hidden /> {t("register.printAgain")}
         </Button>

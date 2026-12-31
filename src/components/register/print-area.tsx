@@ -1,28 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ReceiptDocument } from "@/components/receipt/receipt-document";
-import { RefundDocument } from "@/components/receipt/refund-document";
+import { useEffect, useRef, type ReactNode } from "react";
 import { BARCODE_MARK } from "@/lib/register/print/escpos";
-import type { Receipt } from "@/lib/register/receipt";
-import type { RefundReceipt } from "@/lib/register/refund-receipt";
 
 /**
- * `receipt` or `refund` prints as a formatted document; without one (tickets, reports) the text
- * lines do.
+ * `document` prints as a formatted document (see `DocumentFrame`); without one (kitchen and bar
+ * tickets, the printer test) the text lines do.
  */
-export type PrintJob = { n: number; lines: string[]; receipt?: Receipt; refund?: RefundReceipt };
+export type PrintJob = { n: number; lines: string[]; document?: ReactNode };
 
 /** What the browser prints, visible only when printing; opens the print window once per `job`. */
-export function PrintArea({
-  job,
-  cols,
-  logo,
-}: {
-  job: PrintJob | null;
-  cols: number;
-  logo?: string;
-}) {
+export function PrintArea({ job, cols }: { job: PrintJob | null; cols: number }) {
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!job) return;
@@ -34,11 +22,7 @@ export function PrintArea({
   }, [job]);
   return (
     <div ref={area} id="print-receipt" className="print-only" aria-hidden>
-      {job?.receipt ? (
-        <ReceiptDocument receipt={job.receipt} logo={logo} />
-      ) : job?.refund ? (
-        <RefundDocument refund={job.refund} logo={logo} />
-      ) : (
+      {job?.document ?? (
         <pre className="print-text" style={{ width: `${cols}ch` }}>
           {job?.lines
             .map((l) => (l.startsWith(BARCODE_MARK) ? l.slice(BARCODE_MARK.length) : l))

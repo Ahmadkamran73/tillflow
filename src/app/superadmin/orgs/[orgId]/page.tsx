@@ -8,7 +8,9 @@ import { Label } from "@/components/ui/label";
 import { requireSuperadmin } from "@/lib/auth";
 import { loadBillingConfig } from "@/lib/billing/config";
 import { t, type MessageKey } from "@/lib/i18n";
+import { businessTypes } from "@/config/business-type-presets";
 import {
+  changeBusinessTypeAction,
   endTrialAction,
   extendTrialAction,
   pauseOrganisationAction,
@@ -26,6 +28,8 @@ const RESULTS: Record<string, { key: MessageKey; ok: boolean }> = {
   paused: { key: "superadmin.org.done.paused", ok: true },
   unpaused: { key: "superadmin.org.done.unpaused", ok: true },
   trialEnded: { key: "superadmin.org.done.trialEnded", ok: true },
+  typeChanged: { key: "superadmin.org.done.typeChanged", ok: true },
+  typeError: { key: "superadmin.org.typeError", ok: false },
   notReady: { key: "superadmin.org.notReady", ok: false },
   error: { key: "superadmin.org.error", ok: false },
 };
@@ -49,8 +53,10 @@ export default async function SuperadminOrgPage({
   const never = t("superadmin.orgs.never");
   const none = t("superadmin.orgs.none");
 
+  const type = businessTypes.find((b) => b === u.business_type);
+
   const facts: [MessageKey, string][] = [
-    ["superadmin.org.usage.type", u.business_type ?? none],
+    ["superadmin.org.usage.type", type ? t(`businessType.${type}`) : none],
     ["superadmin.org.usage.sales7", String(u.sales_7d)],
     ["superadmin.org.usage.sales30", String(u.sales_30d)],
     ["superadmin.org.usage.products", String(u.products)],
@@ -191,6 +197,71 @@ export default async function SuperadminOrgPage({
               </label>
               <Button type="submit" className="h-12 px-5">
                 {t("superadmin.org.endTrialConfirm")}
+              </Button>
+            </form>
+          </details>
+        ) : null}
+
+        {u.org_status !== "closed" ? (
+          <details>
+            <summary className="inline-flex min-h-12 cursor-pointer items-center font-medium underline">
+              {t("superadmin.org.type")}
+            </summary>
+            <form action={changeBusinessTypeAction} className="mt-2 flex max-w-md flex-col gap-2">
+              <input type="hidden" name="orgId" value={u.org_id} />
+              <p id="type-warn" className="text-sm">
+                {t("superadmin.org.typeWarn")}
+              </p>
+              {type ? (
+                <p id="type-current" className="text-sm font-medium">
+                  {t("superadmin.org.typeCurrent", { type: t(`businessType.${type}`) })}
+                </p>
+              ) : null}
+              <Label htmlFor="type-new">{t("superadmin.org.typeNew")}</Label>
+              <select
+                id="type-new"
+                name="businessType"
+                required
+                defaultValue=""
+                aria-describedby={type ? "type-current" : undefined}
+                className="border-input bg-background h-12 rounded-lg border px-3 text-base outline-none focus-visible:ring-3 md:text-sm"
+              >
+                <option value="" disabled>
+                  {t("superadmin.org.typeChoose")}
+                </option>
+                {businessTypes
+                  .filter((b) => b !== type)
+                  .map((b) => (
+                    <option key={b} value={b}>
+                      {t(`businessType.${b}`)}
+                    </option>
+                  ))}
+              </select>
+              <Label htmlFor="type-note">{t("superadmin.org.note")}</Label>
+              <Input
+                id="type-note"
+                name="note"
+                required
+                minLength={5}
+                maxLength={300}
+                aria-describedby="type-note-hint"
+                className="h-12"
+              />
+              <p id="type-note-hint" className="text-muted-foreground text-xs">
+                {t("superadmin.org.noteHint")}
+              </p>
+              <label className="flex min-h-12 items-center gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  name="confirm"
+                  required
+                  aria-describedby="type-warn"
+                  className="size-5"
+                />
+                {t("superadmin.org.typeConfirmBox")}
+              </label>
+              <Button type="submit" className="h-12 px-5">
+                {t("superadmin.org.typeConfirm")}
               </Button>
             </form>
           </details>

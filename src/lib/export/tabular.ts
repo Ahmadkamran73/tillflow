@@ -2,13 +2,22 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { csvRow, safeText } from "@/lib/csv";
 import { t } from "@/lib/i18n";
+import type { Business } from "@/lib/register/receipt";
 import { plainCell, showCell, type ReportTable } from "@/lib/reports/table";
 
 export const EXPORT_FORMATS = ["csv", "xlsx", "pdf"] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /** What a file says about itself: the shop, the dates, when it was made. */
-export type ExportMeta = { shop: string; range: string; madeAt: string; note?: string };
+export type ExportMeta = {
+  shop: string;
+  range: string;
+  madeAt: string;
+  note?: string;
+  /** Printed at the top of a PDF, as on a receipt. */
+  business: Business;
+  logo?: string | null;
+};
 
 export const CONTENT_TYPES: Record<ExportFormat, string> = {
   csv: "text/csv; charset=utf-8",

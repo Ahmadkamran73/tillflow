@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { appRedirect, authorizeApi } from "@/lib/auth";
 import { getLocation } from "@/lib/catalog";
+import { getDocumentHeader } from "@/lib/document-header";
 import { reportError } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import {
@@ -14,6 +15,7 @@ import { toPdf } from "@/lib/export/pdf";
 import { localDate } from "@/lib/money";
 import { getOrganisation } from "@/lib/org";
 import { rateLimit } from "@/lib/rate-limit";
+import { businessOf } from "@/lib/register/receipt";
 import { loadReport } from "@/lib/reports/data";
 import { reportParams } from "@/lib/reports/params";
 import { dayLabel, isReportId, reportsFor } from "@/lib/reports/registry";
@@ -59,9 +61,15 @@ export async function GET(
   if (!limit.allowed) return back("limit");
 
   try {
-    const { table } = await loadReport(orgId, report, p.data, location.timezone);
+    const [{ table }, doc] = await Promise.all([
+      loadReport(orgId, report, p.data, location.timezone),
+      getDocumentHeader(orgId, new Date()),
+    ]);
+    if (!doc) return back("failed");
     const meta = {
       shop: org.name,
+      business: businessOf(doc.header, doc.header.vatRegistered !== false),
+      logo: doc.logo,
       range:
         p.data.from === p.data.to
           ? dayLabel(p.data.from)

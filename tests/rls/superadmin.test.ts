@@ -37,6 +37,11 @@ function calls(ctx: Ctx, orgId: string): [string, () => Promise<unknown>][] {
     ["extend", async () => ctx.sql`select public.admin_extend_trial(${orgId}, 7, 'asked nicely')`],
     ["pause", async () => ctx.sql`select public.admin_pause(${orgId}, 'unpaid by phone')`],
     ["endTrial", async () => ctx.sql`select public.admin_end_trial(${orgId}, 'paid up front')`],
+    [
+      "businessType",
+      async () =>
+        ctx.sql`select public.admin_set_business_type(${orgId}, 'electronics', '[]', 'owner asked')`,
+    ],
     ["dashboard", async () => ctx.sql`select public.admin_view_dashboard(${orgId})`],
     ["sales", async () => ctx.sql`select public.admin_view_sales(${orgId}, 10, null)`],
     ["products", async () => ctx.sql`select public.admin_view_products(${orgId}, 10, 0)`],
@@ -313,6 +318,72 @@ describe("what a superadmin changes", () => {
       const [r] = await ctx.sql`select (trial_ends_at > now() + interval '4 days 23 hours') as ok
                                 from organisations where id = ${a.orgId}`;
       expect(r!.ok).toBe(true);
+    }));
+
+  it("changes a business type the owner can no longer change, audited and hidden from the owner", () =>
+    inWorld(async (ctx) => {
+      const { sql } = ctx;
+      const { a, b } = ctx.world;
+      const admin = await makeAdmin(ctx);
+      const set = (org: string, type: string, note = "picked the wrong one") =>
+        ctx.as(
+          admin,
+          () =>
+            sql`select public.admin_set_business_type(${org}, ${type}::business_type,
+                  ${sql.json([{ id: randomUUID(), name: "Phones", colour: "#2F6690" }])}, ${note})`,
+          AAL2,
+        );
+      await sql`delete from categories where org_id in (${a.orgId}, ${b.orgId})`;
+      await sql`update organisations set business_type = 'restaurant', onboarded_at = now()
+                where id in (${a.orgId}, ${b.orgId})`;
+      for (const org of [a.orgId, b.orgId]) {
+        await sql`insert into categories (id, org_id, name, colour, sort)
+                  select gen_random_uuid(), ${org}, name, colour, 1 from app.starter_categories()
+                  where business_type = 'restaurant'`;
+      }
+      // The owner has used the one correction, so the owner is locked out.
+      await sql`insert into audit_log (id, org_id, action, entity, before, after)
+                values (${randomUUID()}, ${a.orgId}, 'organisation.business_type_changed', 'organisation',
+                        '{"business_type":"general"}', '{"business_type":"restaurant"}')`;
+      await ctx.denied(
+        () =>
+          ctx.as(
+            a.owner,
+            () =>
+              sql`select public.set_business_type(${a.orgId}, 'electronics', '[]', ${randomUUID()})`,
+            AAL2,
+          ),
+        ["TF005"],
+      );
+      await ctx.denied(() => set(a.orgId, "electronics", "no"), BAD_VALUE);
+      await ctx.denied(() => set(a.orgId, "restaurant"), BAD_VALUE);
+      await ctx.denied(() => set(randomUUID(), "electronics"), BAD_VALUE);
+      // Works on a paused business.
+      await sql`update organisations set status = 'read_only' where id = ${a.orgId}`;
+      await set(a.orgId, "electronics");
+      const types = await sql`select business_type from organisations where id = ${a.orgId}`;
+      expect(types[0]!.business_type).toBe("electronics");
+      const names = await sql`select name from categories where org_id = ${a.orgId}`;
+      expect(names.map((r) => r.name)).toEqual(["Phones"]);
+      expect(await sql`select 1 from categories where org_id = ${b.orgId}`).toHaveLength(4);
+      const [log] = await sql`select actor_user_id, before, after from audit_log
+                              where org_id = ${a.orgId} and action = 'superadmin.business_type_changed'`;
+      expect(log).toMatchObject({
+        actor_user_id: admin.userId,
+        before: { business_type: "restaurant" },
+        after: { business_type: "electronics", note: "picked the wrong one" },
+      });
+      const seen = await ctx.as(
+        a.owner,
+        () => sql`select 1 from audit_log where action = 'superadmin.business_type_changed'`,
+        AAL2,
+      );
+      expect(seen).toHaveLength(0);
+      // Not a closed business, nor one still being set up.
+      await sql`update organisations set status = 'closed' where id = ${a.orgId}`;
+      await ctx.denied(() => set(a.orgId, "cafe"), BAD_VALUE);
+      await sql`update organisations set onboarded_at = null where id = ${b.orgId}`;
+      await ctx.denied(() => set(b.orgId, "cafe"), BAD_VALUE);
     }));
 
   it("pauses once, needs a note, and unpause reopens it; both are audited", () =>

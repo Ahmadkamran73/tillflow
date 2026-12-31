@@ -27,6 +27,8 @@ const buttonVariants = cva(
         // Register sizes: 48 px minimum touch target (docs/PLAN.md section 13).
         touch: "min-h-12 min-w-12 gap-2 px-4 text-base whitespace-normal",
         pay: "till-key-pay bg-ember text-ember-foreground hover:bg-ember/90 min-h-16 w-full gap-2 px-6 text-xl font-semibold",
+        // Register toolbars: icon over label, so a full row of actions fits a 1024 px tablet.
+        tool: "min-h-14 min-w-14 flex-col gap-1 rounded-xl px-2 py-1.5 text-[0.8125rem] leading-tight whitespace-normal [&_svg:not([class*='size-'])]:size-5",
         "icon-touch": "size-12 [&_svg:not([class*='size-'])]:size-5",
         icon: "size-8",
         "icon-xs":

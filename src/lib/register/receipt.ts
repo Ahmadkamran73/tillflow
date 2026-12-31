@@ -41,6 +41,25 @@ export function centred(text: string, cols: number): string[] {
   return rows.map((r) => r.padStart((cols + r.length) >> 1));
 }
 
+/** The shop as printed at the top of every document. */
+export type Business = { name: string; vatNumber: string | null; address: string[] };
+
+export const businessOf = (header: ReceiptHeader, withVat: boolean): Business => ({
+  name: header.legalName || header.name,
+  vatNumber: withVat ? header.vatNumber : null,
+  address: addressLines(header),
+});
+
+/** The same header on a till roll: name, address and VAT number, centred, then a rule. */
+export const businessLines = (b: Business, cols: number): string[] => [
+  ...[
+    b.name,
+    ...b.address,
+    ...(b.vatNumber ? [`${t("receipt.vatNo")} ${b.vatNumber}`] : []),
+  ].flatMap((s) => centred(s, cols)),
+  "-".repeat(cols),
+];
+
 /** Leaves VAT off a document of an unregistered shop; one that did charge VAT always shows it. */
 export const showsVat = (header: ReceiptHeader, rates: readonly { rateBp: number }[]) =>
   header.vatRegistered !== false || rates.some((r) => r.rateBp > 0);
@@ -53,7 +72,7 @@ export type Receipt = {
   number: string;
   /** Shop-local, e.g. "05/10/2026 14:32". */
   dateTime: string;
-  business: { name: string; vatNumber: string | null; address: string[] };
+  business: Business;
   lines: {
     name: string;
     detail: string[];
@@ -199,11 +218,7 @@ export function buildReceipt(args: {
     ...(sale.cart.orderName ? { orderName: sale.cart.orderName } : {}),
     number: receiptNo(args.registerName, sale.receiptSeq),
     dateTime: formatShopDateTime(when, header.timezone),
-    business: {
-      name: header.legalName || header.name,
-      vatNumber: withVat ? header.vatNumber : null,
-      address: addressLines(header),
-    },
+    business: businessOf(header, withVat),
     lines,
     deposits,
     vat: (withVat ? basket.vatByRate : []).map((r) => ({
@@ -234,12 +249,9 @@ export function buildReceipt(args: {
  * refund it. Built from the same receipt data, so nothing is recalculated.
  */
 export function giftReceiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabels): string[] {
-  const out: string[] = [];
-  const centre = (s: string) => out.push(...centred(s, cols));
+  // No VAT number: nothing on a gift receipt says anything about money.
+  const out = businessLines({ ...r.business, vatNumber: null }, cols);
   const rule = () => out.push("-".repeat(cols));
-  centre(r.business.name);
-  r.business.address.forEach((a) => centre(a));
-  rule();
   out.push(labels.giftReceipt.toUpperCase());
   out.push(`${labels.receiptNo} ${r.number}`);
   out.push(r.dateTime);
@@ -280,12 +292,8 @@ export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabel
     out.push(`${left.length > room ? left.slice(0, room) : left.padEnd(room)} ${right}`);
   };
   const rule = () => out.push("-".repeat(cols));
-  const centre = (s: string) => out.push(...centred(s, cols));
 
-  centre(r.business.name);
-  r.business.address.forEach((a) => centre(a));
-  if (r.business.vatNumber) centre(`${labels.vatNo} ${r.business.vatNumber}`);
-  rule();
+  out.push(...businessLines(r.business, cols));
   if (r.kind === "vat_invoice") out.push(labels.vatInvoice.toUpperCase());
   out.push(`${labels.receiptNo} ${r.number}`);
   out.push(r.dateTime);
@@ -338,7 +346,6 @@ export function receiptText(r: Receipt, cols: 32 | 42 | 48, labels: ReceiptLabel
 }
 
 export type ReceiptLabels = {
-  vatNo: string;
   vatInvoice: string;
   receiptNo: string;
   customerVat: string;
@@ -360,7 +367,6 @@ export type ReceiptLabels = {
 };
 
 export const receiptLabels = (): ReceiptLabels => ({
-  vatNo: t("receipt.vatNo"),
   vatInvoice: t("receipt.vatInvoice"),
   receiptNo: t("receipt.receiptNo"),
   customerVat: t("receipt.customerVat"),

@@ -306,6 +306,9 @@ test.describe("billing", () => {
         await go(page, path);
         await scan(page, path);
       }
+      await go(page, `/superadmin/orgs/${orgId}`);
+      await page.getByText("Change business type", { exact: true }).click();
+      await scan(page, "business, change-type form open");
       await go(page, "/superadmin/billing?filter=outstanding");
       const row = page.getByRole("row").filter({ hasText: inv.reference });
       await row.locator("summary", { hasText: "Mark as paid" }).click();
