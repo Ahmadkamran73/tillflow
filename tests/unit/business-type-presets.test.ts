@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { businessTypes, presets, variantAttributes } from "@/config/business-type-presets";
 import { irishVatNumber, onboardingInput } from "@/lib/onboarding";
@@ -12,6 +13,15 @@ describe("business-type presets", () => {
       for (const c of presets[type].starterCategories) expect(c.colour).toMatch(/^#[0-9A-F]{6}$/i);
       expect(presets[type].dashboardTiles).toContain("salesToday");
     }
+  });
+
+  it("the database knows the same starter categories (migration 0073)", () => {
+    const sql = readFileSync("supabase/migrations/0073_business_type_lock.sql", "utf8");
+    const body = sql.slice(sql.indexOf("  values"), sql.indexOf("$$;"));
+    const rows = [...body.matchAll(/\('(\w+)'(?:::[\w.]+)?, '([^']+)', '(#\w{6})'\)/g)];
+    expect(rows.map(([, type, name, colour]) => ({ type, name, colour }))).toEqual(
+      businessTypes.flatMap((type) => presets[type].starterCategories.map((c) => ({ type, ...c }))),
+    );
   });
 
   it("switches on the register behaviour from PLAN section 4", () => {

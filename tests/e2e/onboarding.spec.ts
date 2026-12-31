@@ -43,7 +43,7 @@ test("a wrong VAT number or missing type stops the wizard on that step", async (
   await expect(page.getByText("Choose a business type.")).toBeVisible();
 });
 
-test("changing business type later keeps old categories and adds the new starters", async ({
+test("the business type can be corrected once: the starters are swapped, then it is locked", async ({
   page,
 }) => {
   await signUpAndEnrol(page, uniqueEmail("onb-switch"), "E2E Switch");
@@ -53,12 +53,11 @@ test("changing business type later keeps old categories and adds the new starter
   await page.getByText("Restaurant (table service)", { exact: true }).click();
   await page.getByRole("button", { name: "Save business type" }).click();
   await expect(page.getByRole("status")).toHaveText("Business type saved.");
-  await expect(page.getByRole("radio", { name: "Restaurant (table service)" })).toBeChecked();
+  await expect(page.getByText("The business type has already been changed once")).toBeVisible();
+  await expect(page.getByText("Restaurant (table service)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
 
   await page.goto(`/o/${orgId}/dashboard`);
   const categories = page.getByRole("region", { name: "Your categories" }).getByRole("listitem");
-  await expect(categories).toHaveText([
-    ...presets.cafe.starterCategories.map((c) => c.name),
-    ...presets.restaurant.starterCategories.map((c) => c.name),
-  ]);
+  await expect(categories).toHaveText([...presets.restaurant.starterCategories.map((c) => c.name)]);
 });

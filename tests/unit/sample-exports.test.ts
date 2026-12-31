@@ -118,15 +118,18 @@ const meta = {
   shop: '=Corner Shop "Test"',
   range: "01/10/2026 - 14/10/2026",
   madeAt: "14 Oct 2026, 16:00",
+  business: { name: "Corner Shop", vatNumber: "IE1234567T", address: ["1 Main Street", "Cork"] },
 };
-
 
 describe.skipIf(!out)("sample exports for a manual Excel / LibreOffice check", () => {
   it("writes CSV, XLSX and PDF for three reports", async () => {
     mkdirSync(out!, { recursive: true });
     for (const s of samples) {
       const table = buildTable(s.id, { summary: s.rows }, t("reports.total"), "Europe/Dublin");
-      const note = { ...meta, note: t(s.id === "vat" ? "reports.note.vat" : "reports.note.refunds") };
+      const note = {
+        ...meta,
+        note: t(s.id === "vat" ? "reports.note.vat" : "reports.note.refunds"),
+      };
       writeFileSync(join(out!, `${s.name}.csv`), toCsv(table));
       writeFileSync(join(out!, `${s.name}.xlsx`), await toXlsx(table, note));
       const pdf = await toPdf(table, note);

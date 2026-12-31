@@ -3,21 +3,17 @@
 import { redirect } from "next/navigation";
 import { v7 as uuidv7 } from "uuid";
 import { z } from "zod";
-import { presets, type BusinessType } from "@/config/business-type-presets";
 import { createSupabaseServerClient, requireRole } from "@/lib/auth";
 import { fieldErrorsOf, type FormState } from "@/lib/auth/schemas";
 import { enqueue } from "@/lib/jobs";
 import { logger } from "@/lib/logger";
 import { businessTypeInput, onboardingInput } from "@/lib/onboarding";
+import { starterCategories } from "@/lib/starter-categories";
 
 const str = (formData: FormData, key: string) => {
   const v = formData.get(key);
   return typeof v === "string" ? v : "";
 };
-
-/** Starter categories come from the server-side preset, not the form. (An owner calling the RPC directly could pass others, but only into their own org.) */
-const starterCategories = (type: BusinessType) =>
-  presets[type].starterCategories.map((c) => ({ id: uuidv7(), ...c }));
 
 export async function completeOnboardingAction(
   _prev: FormState,
@@ -96,6 +92,8 @@ export async function setBusinessTypeAction(formData: FormData): Promise<void> {
     p_audit_id: uuidv7(),
   });
   if (error) {
+    // TF005: the shop has sold something or already changed its type. The page says which.
+    if (error.code === "TF005") redirect(`${page}?result=locked`);
     logger.error({ code: error.code }, "set_business_type failed");
     redirect(`${page}?result=error`);
   }

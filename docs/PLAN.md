@@ -60,7 +60,7 @@ Estimates, not promises: the gates matter more than the dates.
 
 ## 4. Business-type setup
 
-At sign-up the owner answers four questions: business name & VAT number, **business type**, number of tills, and "import products now or start empty?". The type only switches presets on and off — every shop runs the same code and can change any setting later.
+At sign-up the owner answers four questions: business name & VAT number, **business type**, number of tills, and "import products now or start empty?". The type only switches presets on and off — every shop runs the same code and can change any setting later. The type itself can be corrected once, before the first sale (decided 2026-12-31).
 
 | Business type              | Product fields switched on                                             | Register behaviour                                                                          | Starter categories & reports                                   |
 | -------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |

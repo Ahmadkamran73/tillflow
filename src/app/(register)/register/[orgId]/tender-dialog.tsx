@@ -257,7 +257,12 @@ export function TenderDialog({
   };
 
   return (
-    <Modal title={t("register.tenderTitle")} description={hint} onClose={close}>
+    <Modal
+      title={t("register.tenderTitle")}
+      description={hint}
+      className="sm:max-w-xl"
+      onClose={close}
+    >
       <dl
         ref={summaryRef}
         tabIndex={-1}
@@ -321,29 +326,16 @@ export function TenderDialog({
           ))}
         </ul>
       )}
-      <p role="status" className="text-muted-foreground text-sm">
+      <p role="status" className="text-muted-foreground text-sm empty:sr-only">
         {note}
       </p>
 
-      {offered.length > 0 && (!split || firstPart) && (
-        <Button
-          type="button"
-          size="touch"
-          variant={split ? "default" : "outline"}
-          aria-pressed={split}
-          onClick={() => {
-            if (locked()) return;
-            setSplit(!split);
-            setPanel(null);
-            setError("");
-            setNote(split ? "" : t("tender.splitHint"));
-          }}
-        >
-          {split ? <CheckIcon aria-hidden /> : <SplitIcon aria-hidden />} {t("tender.split")}
-        </Button>
-      )}
       {offered.length > 0 && (
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("tender.choose")}>
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          role="group"
+          aria-label={t("tender.choose")}
+        >
           {offered.map((o) => (
             <Button
               key={`${o.id}-${o.label}`}
@@ -357,6 +349,23 @@ export function TenderDialog({
               {o.label}
             </Button>
           ))}
+          {(!split || firstPart) && (
+            <Button
+              type="button"
+              size="touch"
+              variant={split ? "default" : "outline"}
+              aria-pressed={split}
+              onClick={() => {
+                if (locked()) return;
+                setSplit(!split);
+                setPanel(null);
+                setError("");
+                setNote(split ? "" : t("tender.splitHint"));
+              }}
+            >
+              {split ? <CheckIcon aria-hidden /> : <SplitIcon aria-hidden />} {t("tender.split")}
+            </Button>
+          )}
         </div>
       )}
 
@@ -369,7 +378,7 @@ export function TenderDialog({
             </p>
           ) : null}
           {firstPart ? null : (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {quickCash(cashDue).map((c, i) => (
                 <Button
                   key={c}
@@ -448,46 +457,49 @@ export function TenderDialog({
               />
             </label>
             {halfButton(false)}
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {t(cheque ? "tender.chequeNumber" : "tender.reference")}
-              <span className="text-muted-foreground text-xs font-normal">
-                {t(cheque ? "tender.chequeNumberHint" : "tender.referenceHint")}
-              </span>
-              <Input
-                autoComplete="off"
-                maxLength={40}
-                value={reference}
-                id="tender-reference"
-                aria-invalid={invalid("reference")}
-                aria-describedby={invalid("reference") ? "tender-error" : undefined}
-                className="h-12 text-base md:text-base"
-                onChange={(e) => {
-                  setReference(e.target.value);
-                  setError("");
-                }}
-              />
-            </label>
-            {panel.method === "card" && tipsAllowed && (
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                {t("tender.tip")}
+            {/* Side by side where they fit, so the button below stays on a 768 px high screen. */}
+            <div className="flex flex-wrap gap-3">
+              <label className="flex flex-1 basis-52 flex-col justify-end gap-1 text-sm font-medium">
+                {t(cheque ? "tender.chequeNumber" : "tender.reference")}
                 <span className="text-muted-foreground text-xs font-normal">
-                  {t("tender.tipHint")}
+                  {t(cheque ? "tender.chequeNumberHint" : "tender.referenceHint")}
                 </span>
                 <Input
-                  inputMode="decimal"
                   autoComplete="off"
-                  id="tender-tip"
-                  aria-invalid={invalid("tip")}
-                  aria-describedby={invalid("tip") ? "tender-error" : undefined}
-                  value={tip}
+                  maxLength={40}
+                  value={reference}
+                  id="tender-reference"
+                  aria-invalid={invalid("reference")}
+                  aria-describedby={invalid("reference") ? "tender-error" : undefined}
                   className="h-12 text-base md:text-base"
                   onChange={(e) => {
-                    setTip(e.target.value);
+                    setReference(e.target.value);
                     setError("");
                   }}
                 />
               </label>
-            )}
+              {panel.method === "card" && tipsAllowed && (
+                <label className="flex flex-1 basis-52 flex-col justify-end gap-1 text-sm font-medium">
+                  {t("tender.tip")}
+                  <span className="text-muted-foreground text-xs font-normal">
+                    {t("tender.tipHint")}
+                  </span>
+                  <Input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    id="tender-tip"
+                    aria-invalid={invalid("tip")}
+                    aria-describedby={invalid("tip") ? "tender-error" : undefined}
+                    value={tip}
+                    className="h-12 text-base md:text-base"
+                    onChange={(e) => {
+                      setTip(e.target.value);
+                      setError("");
+                    }}
+                  />
+                </label>
+              )}
+            </div>
             <Button type="submit" size="touch">
               {t(cheque ? "tender.chequeTaken" : "tender.approved")}
             </Button>

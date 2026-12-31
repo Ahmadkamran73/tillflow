@@ -237,6 +237,7 @@ describe("exports", () => {
       shop: "=Shop",
       range: "01/10/2026 - 14/10/2026",
       madeAt: "now",
+      business: { name: "=Shop", vatNumber: null, address: [] },
     });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);

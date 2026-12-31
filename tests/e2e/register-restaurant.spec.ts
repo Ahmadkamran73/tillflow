@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { config } from "dotenv";
 import postgres from "postgres";
+import { scan } from "./axe";
 import {
   hydrated,
   buttonHydrated,
@@ -61,8 +62,15 @@ test("table of four: two courses, split by seat, one pays card with a tip, one p
   await product(page, orgId, { name: "Steak", price: "20.00", category: "Mains", vat: "CATERING" });
   await product(page, orgId, { name: "Wine", price: "8.00", category: "Bar", vat: "STANDARD" });
 
-  // Service charge 10% (owner), floor plan with one table of four (manager/owner).
-  await page.goto(`/o/${orgId}/settings/service-charge`);
+  // Service charge 10% (owner), floor plan with one table of four (manager/owner). Both are reached
+  // from Settings, as an owner would: nothing else in the app links to them.
+  await page.goto(`/o/${orgId}/settings`);
+  await expect(page.getByRole("link", { name: "Floor plan" })).toHaveAttribute(
+    "href",
+    `/o/${orgId}/settings/floor-plan`,
+  );
+  await page.getByRole("link", { name: "Service charge" }).click();
+  await expect(page).toHaveURL(/\/settings\/service-charge$/);
   await hydrated(page);
   await page.getByLabel(/^Service charge/).fill("10");
   await page.getByRole("button", { name: "Save service charge" }).click();
@@ -96,9 +104,22 @@ test("table of four: two courses, split by seat, one pays card with a tip, one p
   const t1 = () => page.getByRole("button", { name: /^Table T1/ });
   await expect(t1()).toContainText("Free");
   await t1().click();
+  await scan(page, "opening a table");
+  // Focus is on the window, not on "Open for 1 guest": a stray Enter must not open the table.
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("How many guests?")).toBeVisible();
   await page.getByLabel("How many guests?").fill("4");
   await page.getByRole("button", { name: "Open table", exact: true }).click();
   await expect(page.locator("p.font-semibold", { hasText: "Table T1 · 4 guests" })).toBeVisible();
+
+  // Seated but nothing ordered: another table can be served first, and Release asks every time.
+  await page.getByRole("button", { name: "Back to tables" }).click();
+  await expect(t1()).toContainText("Seated");
+  await t1().click();
+  await page.getByRole("button", { name: "Release table" }).click();
+  await page.getByRole("button", { name: /^Soup/ }).click();
+  await page.getByRole("button", { name: "Remove Soup" }).click();
+  await expect(page.getByRole("button", { name: "Release table" })).toBeVisible();
 
   // Seat 1: soup (course 1) and steak (course 2). Seat 2: soup (course 1) and wine (course 2).
   const add = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
@@ -128,9 +149,10 @@ test("table of four: two courses, split by seat, one pays card with a tip, one p
   // A sent line has no Remove, only Void (which needs a manager).
   await expect(page.getByRole("button", { name: "Remove Soup" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Void Soup" })).toHaveCount(2);
-  // +/- stay focusable on a sent line, and say why nothing happens (aria-disabled: force the click).
-  await page.getByRole("button", { name: "Add one Soup" }).first().dispatchEvent("click");
-  await expect(page.getByText("Soup is already sent. Use Void to take it off.")).toBeVisible();
+  // Nor a quantity to change; the lines still held keep theirs.
+  await expect(page.getByRole("button", { name: "Add one Soup" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add one Steak" })).toBeVisible();
+  await scan(page, "a table's order");
 
   // Fire the next course: the mains go to the kitchen with FIRE.
   await page.getByRole("button", { name: "Fire next course" }).click();

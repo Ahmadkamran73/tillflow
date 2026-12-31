@@ -1,5 +1,6 @@
 /** Strings for the sales list and the "Needs attention" page (back office). Merged into en-IE. */
 export const salesEnIE = {
+  "sales.latest": "Sales",
   "sales.title": "Sales",
   "sales.empty": "No sales yet",
   "sales.emptyBody": "Sales from your tills appear here once they have reached the server.",

@@ -168,6 +168,17 @@ export const superadminEnIE = {
     "Trial ended. The first invoice is being issued and emailed to the owner; it shows in Billing within a minute.",
   "superadmin.org.notReady":
     "Billing cannot invoice yet. Save a monthly price in Settings first (and check the billing settings on the server).",
+  "superadmin.org.type": "Change business type",
+  "superadmin.org.typeWarn":
+    "Use this to correct a mistake. The till, product forms and reports switch to the new type, and its starter categories are added. The old type's starter categories are removed if they were never used. Sales, products and stock stay. Fields the new type does not have can be lost when a product is next saved. Do it when the shop is closed and its tills are online: open tables disappear from the till, and card tips still waiting to be sent are refused if the new type does not take tips.",
+  "superadmin.org.typeCurrent": "Current type: {type}",
+  "superadmin.org.typeConfirmBox": "The owner agreed, every shift is closed and no table is open",
+  "superadmin.org.typeError":
+    "The business type was not changed. Check the new type and the reason, and that the business is open and set up, then try again.",
+  "superadmin.org.typeNew": "New business type",
+  "superadmin.org.typeChoose": "Choose a type",
+  "superadmin.org.typeConfirm": "Change the type",
+  "superadmin.org.done.typeChanged": "Business type changed.",
   "superadmin.org.done.extended": "Trial extended.",
   "superadmin.org.done.paused": "Business paused.",
   "superadmin.org.done.unpaused": "Business unpaused.",

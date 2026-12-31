@@ -40,6 +40,16 @@ export async function getOrganisation(orgId: string) {
   };
 }
 
+/** Why the business type can no longer be changed, or null while it still can. */
+export async function businessTypeLock(orgId: string): Promise<"sales" | "changed" | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("business_type_lock", { p_org_id: orgId });
+  // The app can go live minutes before migration 0073 does; the save checks again in any case.
+  if (error?.code === "PGRST202") return null;
+  if (error) throw new Error("Could not check the business type");
+  return z.enum(["sales", "changed"]).nullable().parse(data);
+}
+
 /** The org's categories in register order, read through RLS. */
 export async function listCategories(orgId: string) {
   const supabase = await createSupabaseServerClient();

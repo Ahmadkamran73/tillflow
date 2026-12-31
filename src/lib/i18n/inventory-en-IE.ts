@@ -23,6 +23,7 @@ export const inventoryEnIE = {
   "inventory.col.cost": "Cost",
   "inventory.col.value": "Value",
   "inventory.col.status": "Status",
+  "inventory.costAndValue": "Cost {cost} · Value {value}",
   "inventory.noCost": "No cost",
   "inventory.noThreshold": "None",
   "inventory.noValue": "Not valued",

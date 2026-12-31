@@ -55,7 +55,6 @@ export function TableMap({
           {t("tables.quickSale")}
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">{t("tables.pickTable")}</p>
       <p className="border-solid-border bg-paper flex items-center gap-2 rounded-lg border-2 p-3 text-sm font-medium">
         <InfoIcon aria-hidden className="size-5 shrink-0" />
         {t("tables.notShared")}
@@ -78,9 +77,9 @@ export function TableMap({
                 {t("tables.floor", { name: floor.name })}
               </h3>
               <div
-                className="grid gap-2"
+                className="-m-1 grid gap-2 overflow-x-auto p-1"
                 style={{
-                  gridTemplateColumns: `repeat(${cols}, minmax(5rem, 1fr))`,
+                  gridTemplateColumns: `repeat(${cols}, minmax(3.5rem, 1fr))`,
                   gridAutoRows: "minmax(4.5rem, auto)",
                   gridTemplateRows: `repeat(${rows}, minmax(4.5rem, auto))`,
                 }}

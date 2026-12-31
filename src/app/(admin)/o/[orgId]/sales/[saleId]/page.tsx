@@ -121,7 +121,12 @@ export default async function SaleReceiptPage({
           {t("sales.receipt.refunded")}
         </p>
       )}
-      <div className="print-report rounded-lg border bg-white p-6">
+      <div
+        className="print-report overflow-x-auto rounded-lg border bg-white p-3 sm:p-6 print:overflow-visible"
+        role="region"
+        tabIndex={0}
+        aria-label={t("receipt.title")}
+      >
         <ReceiptDocument receipt={receipt} logo={logo} />
       </div>
     </section>

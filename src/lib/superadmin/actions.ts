@@ -8,7 +8,9 @@ import { loadBillingConfig, resolveBillingSettings } from "@/lib/billing/config"
 import { reportError } from "@/lib/errors";
 import { enqueue } from "@/lib/jobs";
 import { parseCents } from "@/lib/money";
+import { businessTypeInput } from "@/lib/onboarding";
 import { rateLimit } from "@/lib/rate-limit";
+import { starterCategories } from "@/lib/starter-categories";
 
 /**
  * Superadmin actions on one business. Each one proves the caller is the superadmin (email allowlist,
@@ -32,14 +34,19 @@ async function guard(id: unknown): Promise<string> {
 }
 
 /** Only the SQLSTATE is reported: a database message can echo the note. */
-async function fail(id: string, fn: string, code: string | undefined): Promise<never> {
+async function fail(
+  id: string,
+  fn: string,
+  code: string | undefined,
+  result = "error",
+): Promise<never> {
   if (code !== "22023" && code !== "42501") {
     await reportError(new Error(`${fn} failed: ${code}`), {
       source: "server",
       route: "superadmin",
     });
   }
-  return back(id, "error");
+  return back(id, result);
 }
 
 export async function extendTrialAction(formData: FormData): Promise<void> {
@@ -87,6 +94,24 @@ export async function endTrialAction(formData: FormData): Promise<void> {
     }),
   );
   return back(id, "trialEnded");
+}
+
+/** Corrects a type the owner can no longer change (migration 0074; the owner's rule is 0073). */
+export async function changeBusinessTypeAction(formData: FormData): Promise<void> {
+  const id = await guard(formData.get("orgId"));
+  const parsed = businessTypeInput
+    .extend({ note })
+    .safeParse({ businessType: formData.get("businessType"), note: formData.get("note") });
+  if (!parsed.success || formData.get("confirm") !== "on") return back(id, "typeError");
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("admin_set_business_type", {
+    p_org: id,
+    p_business_type: parsed.data.businessType,
+    p_categories: starterCategories(parsed.data.businessType),
+    p_note: parsed.data.note,
+  });
+  if (error) return fail(id, "admin_set_business_type", error.code, "typeError");
+  return back(id, "typeChanged");
 }
 
 export async function pauseOrganisationAction(formData: FormData): Promise<void> {

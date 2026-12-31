@@ -1,5 +1,6 @@
 import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { PdfHeader } from "@/lib/export/pdf-frame";
 import { formatCents } from "@/lib/money";
 import type { BillingConfig } from "./config";
 import { formatIban } from "./config";
@@ -64,7 +65,6 @@ const TEXT = {
 
 const s = StyleSheet.create({
   page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
-  top: { flexDirection: "row", justifyContent: "space-between" },
   logoRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
   mark: {
     width: 28,
@@ -88,8 +88,6 @@ const s = StyleSheet.create({
   product: { fontSize: 18, fontFamily: "Helvetica-Bold", marginLeft: 8 },
   brand: { fontSize: 11, fontFamily: "Helvetica-Bold" },
   small: { fontSize: 9, color: "#444444", marginTop: 2 },
-  title: { fontSize: 22, fontFamily: "Helvetica-Bold", textAlign: "right" },
-  meta: { marginTop: 22, flexDirection: "row", justifyContent: "space-between" },
   label: { fontSize: 8, color: "#555555", textTransform: "uppercase", marginBottom: 2 },
   bold: { fontFamily: "Helvetica-Bold" },
   table: { marginTop: 24 },
@@ -124,43 +122,37 @@ function InvoicePdf({ inv, config }: { inv: InvoiceView; config: BillingConfig }
   return (
     <Document title={`${TEXT.invoice} ${invoiceNumber(inv.invoiceNo)}`} author="Tillflow">
       <Page size="A4" style={s.page}>
-        <View style={s.top}>
-          <View>
-            <View style={s.logoRow}>
-              <View style={s.mark}>
-                <Text style={s.markT}>T</Text>
-                <View style={s.markDot} />
-              </View>
-              <Text style={s.product}>{TEXT.product}</Text>
+        <PdfHeader
+          title={TEXT.invoice}
+          facts={[
+            `${TEXT.number} ${invoiceNumber(inv.invoiceNo)}`,
+            `${TEXT.issued} ${irishDate(inv.issuedOn)}`,
+            `${TEXT.due} ${irishDate(inv.dueOn)}`,
+          ]}
+        >
+          <View style={s.logoRow}>
+            <View style={s.mark}>
+              <Text style={s.markT}>T</Text>
+              <View style={s.markDot} />
             </View>
-            <Text style={s.brand}>{inv.supplierName}</Text>
-            <Text style={s.small}>{inv.supplierAddress}</Text>
-            <Text style={s.small}>
-              {TEXT.vatNo}: {inv.supplierVatNumber}
-            </Text>
+            <Text style={s.product}>{TEXT.product}</Text>
           </View>
-          <Text style={s.title}>{TEXT.invoice}</Text>
-        </View>
+          <Text style={s.brand}>{inv.supplierName}</Text>
+          <Text style={s.small}>{inv.supplierAddress}</Text>
+          <Text style={s.small}>
+            {TEXT.vatNo}: {inv.supplierVatNumber}
+          </Text>
+        </PdfHeader>
 
-        <View style={s.meta}>
-          <View>
-            <Text style={s.label}>{TEXT.billTo}</Text>
-            <Text style={s.bold}>{inv.customerName}</Text>
-            {inv.customerAddress ? <Text style={s.small}>{inv.customerAddress}</Text> : null}
-            {inv.customerVatNumber ? (
-              <Text style={s.small}>
-                {TEXT.vatNo}: {inv.customerVatNumber}
-              </Text>
-            ) : null}
-          </View>
-          <View>
-            <Text style={s.label}>{TEXT.number}</Text>
-            <Text style={s.bold}>{invoiceNumber(inv.invoiceNo)}</Text>
-            <Text style={[s.label, { marginTop: 6 }]}>{TEXT.issued}</Text>
-            <Text>{irishDate(inv.issuedOn)}</Text>
-            <Text style={[s.label, { marginTop: 6 }]}>{TEXT.due}</Text>
-            <Text>{irishDate(inv.dueOn)}</Text>
-          </View>
+        <View>
+          <Text style={s.label}>{TEXT.billTo}</Text>
+          <Text style={s.bold}>{inv.customerName}</Text>
+          {inv.customerAddress ? <Text style={s.small}>{inv.customerAddress}</Text> : null}
+          {inv.customerVatNumber ? (
+            <Text style={s.small}>
+              {TEXT.vatNo}: {inv.customerVatNumber}
+            </Text>
+          ) : null}
         </View>
 
         <View style={s.table}>

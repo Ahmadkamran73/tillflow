@@ -136,6 +136,20 @@ test("the superadmin sees businesses, usage and read-only views, and extend/paus
     new Date(before[0]!.trial_ends_at).getTime(),
   );
 
+  await page.getByText("Change business type", { exact: true }).click();
+  await page.getByLabel("New business type").selectOption("electronics");
+  await page
+    .getByRole("group")
+    .filter({ hasText: "New business type" })
+    .getByLabel("Reason (kept in the audit log)")
+    .fill("picked the wrong type");
+  await page.getByLabel("The owner agreed, every shift is closed and no table is open").check();
+  await page.getByRole("button", { name: "Change the type" }).click();
+  await expect(page.getByText("Business type changed.")).toBeVisible();
+  expect(
+    (await sql`select business_type from organisations where id = ${orgId}`)[0]!.business_type,
+  ).toBe("electronics");
+
   await page.getByText("Pause (read-only)").click();
   await page.getByLabel("Reason (kept in the audit log)").last().fill("unpaid, called the owner");
   await page.getByRole("button", { name: "Pause this business" }).click();

@@ -1,14 +1,20 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { t } from "@/lib/i18n";
 import type { ReportTable } from "@/lib/reports/table";
+import { PdfHeader } from "./pdf-frame";
 import { pdfRows, type ExportMeta } from "./tabular";
 
 const s = StyleSheet.create({
   page: { padding: 28, fontSize: 9, fontFamily: "Helvetica", color: "#111111" },
-  shop: { fontSize: 9, color: "#555555" },
-  title: { fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 2 },
-  range: { marginTop: 2, marginBottom: 12, color: "#333333" },
+  logo: {
+    maxHeight: 44,
+    maxWidth: 130,
+    objectFit: "contain",
+    objectPosition: "left",
+    marginBottom: 6,
+  },
+  shop: { fontSize: 13, fontFamily: "Helvetica-Bold" },
   row: {
     flexDirection: "row",
     borderBottomWidth: 0.5,
@@ -42,9 +48,17 @@ function ReportPdf({ table, meta }: { table: ReportTable; meta: ExportMeta }) {
   return (
     <Document title={t(table.title)} author="Tillflow">
       <Page size="A4" orientation="landscape" style={s.page} wrap>
-        <Text style={s.shop}>{meta.shop}</Text>
-        <Text style={s.title}>{t(table.title)}</Text>
-        <Text style={s.range}>{meta.range}</Text>
+        <PdfHeader title={t(table.title)} facts={[meta.range]}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- a PDF picture has no alt text */}
+          {meta.logo ? <Image src={meta.logo} style={s.logo} /> : null}
+          <Text style={s.shop}>{meta.business.name}</Text>
+          {meta.business.address.map((a, i) => (
+            <Text key={i}>{a}</Text>
+          ))}
+          {meta.business.vatNumber ? (
+            <Text>{`${t("receipt.vatNo")} ${meta.business.vatNumber}`}</Text>
+          ) : null}
+        </PdfHeader>
         <View style={[s.row, s.head]} fixed>
           {table.columns.map((c, i) => cell(t(c.label), i, `h${i}`))}
         </View>

@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { formatCents, refundTotals } from "@/lib/money";
 import type { LocalRefund } from "./db";
 import { BARCODE_MARK } from "./print/escpos";
-import { addressLines, centred, showsVat, type ReceiptHeader } from "./receipt";
+import { businessLines, businessOf, showsVat, type Business, type ReceiptHeader } from "./receipt";
 import { refundReceiptNo } from "./refund";
 import { refundCode } from "./sale-code";
 
@@ -12,7 +12,7 @@ export type RefundReceipt = {
   originalNumber: string;
   /** Shop-local, e.g. "05/10/2026 14:32". */
   dateTime: string;
-  business: { name: string; vatNumber: string | null; address: string[] };
+  business: Business;
   reason: string;
   lines: {
     name: string;
@@ -75,11 +75,7 @@ export function buildRefundReceipt(args: {
     number: refundReceiptNo(args.registerName, refund.receiptSeq),
     originalNumber: refund.originalReceiptNo,
     dateTime: fmt.format(new Date(refund.completedAt)).replace(",", ""),
-    business: {
-      name: header.legalName || header.name,
-      vatNumber: withVat ? header.vatNumber : null,
-      address: addressLines(header),
-    },
+    business: businessOf(header, withVat),
     reason: refund.reasonNote ? `${reason}: ${refund.reasonNote}` : reason,
     lines: items.map((l) => ({
       name: l.name,
@@ -141,12 +137,8 @@ export function refundReceiptText(r: RefundReceipt, cols: 32 | 42 | 48): string[
     out.push(`${left.length > room ? left.slice(0, room) : left.padEnd(room)} ${right}`);
   };
   const rule = () => out.push("-".repeat(cols));
-  const centre = (s: string) => out.push(...centred(s, cols));
 
-  centre(r.business.name);
-  r.business.address.forEach((a) => centre(a));
-  if (r.business.vatNumber) centre(`${t("receipt.vatNo")} ${r.business.vatNumber}`);
-  rule();
+  out.push(...businessLines(r.business, cols));
   out.push(t(`refundReceipt.${r.kind}`).toUpperCase());
   out.push(`${t("refundReceipt.number")} ${r.number}`);
   out.push(`${t("refundReceipt.original")} ${r.originalNumber}`);

@@ -123,13 +123,10 @@ export function PinEntry({
             {d}
           </Button>
         ))}
-        <Button type="button" variant="outline" className="h-14" onClick={onBack} disabled={busy}>
-          {t("lock.back")}
-        </Button>
         <Button
           type="button"
           variant="outline"
-          className="h-14 text-xl"
+          className="col-start-2 h-14 text-xl"
           disabled={busy}
           onClick={() => set(pin + "0")}
         >
@@ -140,14 +137,18 @@ export function PinEntry({
           variant="outline"
           className="h-14"
           aria-label={t("lock.delete")}
-          disabled={busy || pin.length === 0}
+          disabled={busy}
+          aria-disabled={pin.length === 0 || undefined}
           onClick={() => set(pin.slice(0, -1))}
         >
-          <DeleteIcon aria-hidden />
+          <DeleteIcon aria-hidden className="size-6" />
         </Button>
       </div>
       <Button type="submit" size="pay" disabled={busy || pin.length < MIN_DIGITS}>
         {busy ? t("lock.checking") : submitLabel}
+      </Button>
+      <Button type="button" size="touch" variant="outline" onClick={onBack} disabled={busy}>
+        {t("lock.back")}
       </Button>
     </form>
   );

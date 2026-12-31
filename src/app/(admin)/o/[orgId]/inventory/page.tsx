@@ -55,9 +55,8 @@ export default async function InventoryPage({
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-title font-semibold tracking-tight">{t("inventory.title")}</h1>
-      <p className="text-muted-foreground max-w-3xl text-sm">{t("inventory.intro")}</p>
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-title font-semibold tracking-tight">{t("inventory.title")}</h1>
         <Link
           href={`/o/${orgId}/products/import?type=stock`}
           className="border-border inline-flex h-12 items-center rounded-full border px-5 text-sm font-medium"
@@ -65,6 +64,7 @@ export default async function InventoryPage({
           {t("import.link.stock")}
         </Link>
       </div>
+      <p className="text-muted-foreground max-w-3xl text-sm">{t("inventory.intro")}</p>
 
       <div className="surface-panel flex flex-col gap-1 p-5">
         <p className="text-muted-foreground font-mono text-xs tracking-wide">
@@ -143,10 +143,10 @@ export default async function InventoryPage({
                 <TableHead scope="col" className="text-right">
                   {t("inventory.col.threshold")}
                 </TableHead>
-                <TableHead scope="col" className="text-right">
+                <TableHead scope="col" className="text-right max-md:hidden">
                   {t("inventory.col.cost")}
                 </TableHead>
-                <TableHead scope="col" className="text-right">
+                <TableHead scope="col" className="text-right max-md:hidden">
                   {t("inventory.col.value")}
                 </TableHead>
                 <TableHead scope="col">{t("inventory.col.status")}</TableHead>
@@ -157,22 +157,34 @@ export default async function InventoryPage({
                 const bad = r.onHand < 0 || r.status === "negative";
                 return (
                   <TableRow key={r.variantId} className={bad ? "bg-destructive/10" : undefined}>
-                    <TableHead scope="row" className="font-medium">
+                    <TableHead scope="row" className="font-medium max-md:whitespace-normal">
                       <Link
                         href={`/o/${orgId}/inventory/${r.variantId}`}
                         className="inline-flex min-h-12 items-center underline-offset-4 hover:underline"
                       >
                         {r.name}
                       </Link>
+                      {/* The cost and value columns do not fit here, so they go under the name. */}
+                      <span className="text-muted-foreground block pb-2 font-mono text-xs font-normal md:hidden">
+                        {r.costCents === null
+                          ? t("inventory.noCost")
+                          : t("inventory.costAndValue", {
+                              cost: formatCents(r.costCents),
+                              value:
+                                r.valueCents === null
+                                  ? t("inventory.noValue")
+                                  : formatCents(r.valueCents),
+                            })}
+                      </span>
                     </TableHead>
                     <TableCell className="text-right font-mono tabular-nums">{r.onHand}</TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       {r.threshold ?? t("inventory.noThreshold")}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right font-mono tabular-nums max-md:hidden">
                       {r.costCents === null ? t("inventory.noCost") : formatCents(r.costCents)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right font-mono tabular-nums max-md:hidden">
                       {r.valueCents === null ? t("inventory.noValue") : formatCents(r.valueCents)}
                     </TableCell>
                     <TableCell>
