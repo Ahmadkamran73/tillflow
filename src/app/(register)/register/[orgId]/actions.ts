@@ -94,7 +94,6 @@ export async function emailReceipt(orgId: string, raw: unknown): Promise<EmailRe
 
   const receipt = buildReceipt({
     sale: {
-      id: "email",
       registerId: "email",
       receiptSeq: data.receiptSeq,
       completedAt: data.completedAt,

@@ -163,7 +163,8 @@ const ddmmyyyy = (iso: string) => iso.split("-").reverse().join("/");
  * basket (`priced`); nothing is recalculated here.
  */
 export function buildReceipt(args: {
-  sale: ReceiptSale;
+  /** Without an id (an emailed receipt) there is no barcode: a mail has nothing to scan. */
+  sale: Omit<ReceiptSale, "id"> & { id?: string };
   priced: PricedCart;
   registerName: string;
   header: ReceiptHeader;
@@ -260,7 +261,7 @@ export function buildReceipt(args: {
     })),
     changeCents: settlement.change,
     footer: header.receiptFooter,
-    code: saleCode(sale.id),
+    ...(sale.id ? { code: saleCode(sale.id) } : {}),
     ...(isInvoice ? { customer: sale.invoice } : {}),
   };
 }
