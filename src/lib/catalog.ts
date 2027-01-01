@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/auth";
 import type { RateRow } from "@/lib/money";
@@ -24,8 +25,8 @@ const variantRow = z.object({
   attributes: z.record(z.string(), z.unknown()),
 });
 
-/** The shop's single location (v1). Needed for opening stock and the VAT date. */
-export async function getLocation(orgId: string) {
+/** The shop's single location (v1). Needed for opening stock and the VAT date. Read once per request. */
+export const getLocation = cache(async (orgId: string) => {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("locations")
@@ -36,7 +37,7 @@ export async function getLocation(orgId: string) {
     .maybeSingle();
   if (error || !data) return null;
   return z.object({ id: uuid, timezone: z.string() }).parse(data);
-}
+});
 
 /** What the shop's single location prints on receipts, for Settings > Business details. */
 export async function getPrintedDetails(orgId: string) {

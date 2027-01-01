@@ -46,7 +46,7 @@ export async function getAttention(
 ): Promise<{ open: number; staleTills: string[]; toReview: number }> {
   const supabase = await createSupabaseServerClient();
   const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
-  const [open, stale] = await Promise.all([
+  const [open, stale, review] = await Promise.all([
     supabase
       .from("sync_rejections")
       .select("id", { count: "exact", head: true })
@@ -58,12 +58,12 @@ export async function getAttention(
       .eq("org_id", orgId)
       .not("paired_at", "is", null)
       .or(`last_seen_at.is.null,last_seen_at.lt.${dayAgo}`),
+    getSalesToReview(orgId),
   ]);
   if (open.error || stale.error) throw new Error("Could not load sales needing attention");
-  const toReview = (await getSalesToReview(orgId)).length;
   return {
     open: open.count ?? 0,
     staleTills: (stale.data ?? []).map((r) => r.name as string),
-    toReview,
+    toReview: review.length,
   };
 }

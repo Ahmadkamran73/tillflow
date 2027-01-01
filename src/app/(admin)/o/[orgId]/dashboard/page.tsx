@@ -18,21 +18,21 @@ export const metadata: Metadata = { title: `${t("dashboard.title")} · ${t("app.
 export default async function DashboardPage({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
   await requireRole(["owner", "manager"], orgId); // layouts do not protect the page on their own
-  const [org, categories] = await Promise.all([getOrganisation(orgId), listCategories(orgId)]);
+  const [org, categories, attention, location] = await Promise.all([
+    getOrganisation(orgId),
+    listCategories(orgId),
+    getAttention(orgId),
+    getLocation(orgId),
+  ]);
   if (!org) notFound();
-  const attention = await getAttention(orgId);
-  const location = await getLocation(orgId);
-  const stock = location ? await listStock(orgId, location.id, { filter: "all", page: 1 }) : null;
-  const lowProducts = stock?.lowProducts ?? 0;
   const tiles = presets[org.businessType].dashboardTiles;
-  const data = location
-    ? await loadDashboard(
-        orgId,
-        localDate(new Date(), location.timezone),
-        org.businessType,
-        tiles,
-      )
-    : null;
+  const [stock, data] = location
+    ? await Promise.all([
+        listStock(orgId, location.id, { filter: "all", page: 1 }),
+        loadDashboard(orgId, localDate(new Date(), location.timezone), org.businessType, tiles),
+      ])
+    : [null, null];
+  const lowProducts = stock?.lowProducts ?? 0;
 
   return (
     <section className="flex max-w-5xl flex-col gap-6">

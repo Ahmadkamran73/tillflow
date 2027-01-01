@@ -81,7 +81,7 @@ describe("report tables", () => {
     for (const type of ["general", "electronics", "clothing", "cafe", "restaurant"] as const) {
       expect(reportsFor(type)).toEqual(expect.arrayContaining(["sales-by-day", "vat", "payments"]));
     }
-    expect(REPORTS).toHaveLength(12);
+    expect(REPORTS).toHaveLength(13);
   });
 
   it("adds up VAT by rate with refunds beside sales, highest rate first", () => {
@@ -136,6 +136,29 @@ describe("report tables", () => {
     );
     expect(t.rows[0]).toEqual(["13/10/2026", 2, 1050, 196, 0, 350, 700]);
     expect(t.totals).toEqual(["Total", 3, 1400, 261, 20, 350, 1050]);
+  });
+
+  it("sales by till: one row a till, cash + card + other = takings, and all tills together", () => {
+    const till = (name: string, cash: number, card: number, other: number, back: number) => ({
+      register_id: name,
+      name,
+      sales_count: 2,
+      gross_cents: cash + card + other,
+      vat_cents: 100,
+      cash_cents: cash,
+      card_cents: card,
+      other_cents: other,
+      refund_count: back ? 1 : 0,
+      refund_gross_cents: back,
+    });
+    const t = buildTable(
+      "sales-by-till",
+      { tills: [till("Till 1", 1000, 2000, 0, 350), till("Till 2", 500, 0, 250, 0)] },
+      "All tills",
+      "Europe/Dublin",
+    );
+    expect(t.rows[0]).toEqual(["Till 1", 2, 3000, 1000, 2000, 0, 100, 350, 2650]);
+    expect(t.totals).toEqual(["All tills", 4, 3750, 1500, 2000, 250, 200, 350, 3400]);
   });
 
   it("product reports are sorted by takings and carry returns", () => {

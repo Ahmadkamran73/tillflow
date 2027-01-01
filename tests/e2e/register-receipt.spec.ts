@@ -107,15 +107,17 @@ test("cash sale: change, rounding line, numbered receipt, browser print, VAT inv
   expect(await pages({ format: "A4" })).toBe(1);
   const savedUrl = new URL(page.url()).pathname;
   await page.goto(`/o/${orgId}/sales?day=2020-01-01`);
-  await expect(page.getByText("No sales on this day.")).toBeVisible();
+  await expect(page.getByText("No sales found.")).toBeVisible();
 
-  // Another shop's owner gets a 404 for it, under this shop's address and under their own.
+  // Another shop's owner gets a 404 under this shop's address. Under their own they get the
+  // not-found screen (the loading screen has already gone out, so the status is 200), and no sale.
   const other = await (await browser.newContext()).newPage();
   await signUpAndEnrol(other, uniqueEmail("receipt-other"), "E2E other shop");
   const otherOrg = await openDashboard(other);
-  for (const path of [savedUrl, savedUrl.replace(orgId, otherOrg)]) {
-    expect((await other.goto(path))?.status(), path).toBe(404);
-  }
+  expect((await other.goto(savedUrl))?.status()).toBe(404);
+  await other.goto(savedUrl.replace(orgId, otherOrg));
+  await expect(other.getByText("This page could not be found.")).toBeVisible();
+  await expect(other.getByText("Tea bags")).toHaveCount(0);
   await other.context().close();
 });
 

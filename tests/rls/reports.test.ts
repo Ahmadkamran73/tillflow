@@ -26,6 +26,8 @@ type SaleOpts = {
   name?: string;
   /** Set to give the product a category before the sale. */
   category?: string;
+  /** How it is paid; card when left out. */
+  method?: "card" | "cash" | "cheque";
 };
 
 /** A sale of `qty` x 3.50 (VAT-inclusive 23%): all card, tip 50c when two units. */
@@ -39,7 +41,7 @@ async function sell(ctx: Ctx, shop: Shop, o: SaleOpts) {
     await ctx.sql`update products set category_id = ${cid} where id = ${pid}`;
   }
   const card = (
-    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = 'card' order by sort`
+    await ctx.sql`select id from tender_types where location_id = ${shop.locationId} and method = ${o.method ?? "card"} order by sort`
   )[0]!.id as string;
   const gross = 350 * qty;
   const vat = qty === 2 ? 131 : 65;
@@ -84,11 +86,11 @@ async function sell(ctx: Ctx, shop: Shop, o: SaleOpts) {
     payments: [
       {
         type_id: card,
-        method: "card",
+        method: o.method ?? "card",
         amount: gross,
         tendered: gross,
         change: 0,
-        tip: qty === 2 ? 50 : 0,
+        tip: qty === 2 && !o.method ? 50 : 0,
       },
     ],
   };
@@ -559,6 +561,103 @@ describe("who can read a report", () => {
       await ctx.denied(() => call("2026-02-01", "2026-01-01"), ["22023"]);
       await ctx.denied(() => call("2024-01-01", "2026-01-01"), ["22023"]);
       await ctx.denied(() => call("2026-01-01", "2026-01-02", "everything"), ["22023"]);
+    }));
+});
+
+describe("sales by till", () => {
+  const tillsOf = async (ctx: Ctx, shop: Shop, from: string, to = from) =>
+    numbers(
+      await ctx.as(
+        shop.manager,
+        () => ctx.sql`select * from public.report_tills(${shop.orgId}, ${from}::date, ${to}::date)`,
+      ),
+    );
+
+  it("gives each till its own sales and refunds, and together they are the day's total", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      const second = {
+        ...a,
+        registerId: randomUUID(),
+        tokenHash: randomUUID().replaceAll("-", "").repeat(2),
+      };
+      await ctx.sql`insert into registers (id, org_id, location_id, name, device_token_hash, paired_at)
+        values (${second.registerId}, ${a.orgId}, ${a.locationId}, 'ZZ second', ${second.tokenHash}, now())`;
+      const first = await sell(ctx, a, { seq: 1 });
+      await sell(ctx, second, { seq: 1, qty: 1 });
+      await sell(ctx, second, { seq: 2, qty: 1, method: "cash" });
+      await sell(ctx, second, { seq: 3, qty: 1, method: "cheque" });
+      await sell(ctx, b, { seq: 1 }); // another shop's sale must not count
+      await refundOne(ctx, second, first); // sold at the first till, given back at the second
+      const day = await localDay(ctx, new Date());
+
+      const rows = await tillsOf(ctx, a, day);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        register_id: a.registerId,
+        sales_count: 1,
+        gross_cents: 700,
+        vat_cents: 131,
+        cash_cents: 0,
+        card_cents: 700,
+        other_cents: 0,
+        refund_count: 0,
+        refund_gross_cents: 0,
+      });
+      expect(rows[1]).toMatchObject({
+        name: "ZZ second",
+        sales_count: 3,
+        gross_cents: 1050,
+        cash_cents: 350,
+        card_cents: 350,
+        other_cents: 350,
+        refund_count: 1,
+        refund_gross_cents: 350,
+      });
+
+      await rebuild(ctx, a, day);
+      const [total] = await summary(ctx, a, day, "total");
+      const sum = (k: string) => rows.reduce((n, r) => n + (r[k] as number), 0);
+      for (const k of ["sales_count", "gross_cents", "vat_cents", "refund_gross_cents"]) {
+        expect(sum(k), k).toBe(total![k]);
+      }
+      expect(sum("cash_cents") + sum("card_cents") + sum("other_cents")).toBe(sum("gross_cents"));
+      expect(await tillsOf(ctx, a, "2020-01-01")).toHaveLength(0);
+
+      // Someone who manages both shops still gets one shop at a time.
+      await ctx.sql`insert into memberships (id, org_id, user_id, role)
+        values (${randomUUID()}, ${b.orgId}, ${a.manager.userId}, 'manager')`;
+      expect(await tillsOf(ctx, a, day)).toEqual(rows);
+      expect(await tillsOf(ctx, { ...b, manager: a.manager }, day)).toHaveLength(1);
+    }));
+
+  it("cuts days in the shop's own time zone", () =>
+    inWorld(async (ctx) => {
+      const a = ctx.world.a;
+      await ctx.sql`update locations set timezone = 'Pacific/Auckland' where id = ${a.locationId}`;
+      const at = new Date(Date.now() - 2 * DAY);
+      at.setUTCHours(13, 30, 0, 0); // already the next day in Auckland
+      await sell(ctx, a, { seq: 1, at });
+      const utcDay = at.toISOString().slice(0, 10);
+      const next = new Date(at.getTime() + DAY).toISOString().slice(0, 10);
+      expect(await tillsOf(ctx, a, utcDay)).toHaveLength(0);
+      expect(await tillsOf(ctx, a, next)).toHaveLength(1);
+    }));
+
+  it("is for managers and owners of the shop only, and for a sane range", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      const call = (who: Parameters<Ctx["as"]>[0], from = "2026-01-01", to = "2026-01-02") =>
+        ctx.as(
+          who,
+          () => ctx.sql`select * from public.report_tills(${a.orgId}, ${from}::date, ${to}::date)`,
+        );
+      await call(a.owner);
+      for (const who of [b.manager, b.owner, a.cashier, null]) {
+        await ctx.denied(() => call(who), ["42501"]);
+      }
+      await ctx.denied(() => call(a.manager, "2026-02-01", "2026-01-01"), ["22023"]);
+      await ctx.denied(() => call(a.manager, "2024-01-01", "2026-01-01"), ["22023"]);
     }));
 });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { config } from "dotenv";
 import postgres from "postgres";
@@ -60,6 +61,40 @@ test("two cash sales show on the dashboard, the VAT report and the downloads", a
   await page.goto(`/o/${orgId}/reports`);
   await expect(page.getByRole("link", { name: "Sales by day" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Serial numbers sold" })).toHaveCount(0); // electronics only
+
+  // Each till on its own, then all of them together (a second till, so there is a choice).
+  const second = randomUUID();
+  await sql`insert into registers (id, org_id, location_id, name)
+    select ${second}, org_id, id, 'Till 2' from locations where org_id = ${orgId}`;
+  await page.goto(`/o/${orgId}/reports/sales-by-till`);
+  const tills = page.getByTestId("report-table");
+  await expect(tills.getByRole("row", { name: /^Till 1/ })).toContainText("€24.70");
+  await expect(tills.getByRole("row", { name: /^All tills/ })).toContainText("€24.70");
+
+  await hydrated(page);
+  await page.waitForLoadState("networkidle"); // the menu has fetched its loading screens
+  // A slow server still answers the click at once, with the loading screen.
+  await page.route(/\/sales(\?|$)/, async (route) => {
+    if (!route.request().headers()["next-router-prefetch"]) {
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
+  await expect(page.getByText("Loading…")).toBeVisible({ timeout: 1500 });
+  await page.screenshot({ path: "test-results/loading.png" });
+  const byTill = page.getByRole("region", { name: "Today by till" });
+  await expect(byTill.getByRole("row", { name: /^All tills/ })).toContainText("€24.70");
+  await expect(page.getByText("Loading…")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/by-till.png", fullPage: true });
+  await page.unroute(/\/sales(\?|$)/);
+  await page.getByLabel("Till", { exact: true }).selectOption({ label: "Till 1" });
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Till 1 · 000002" })).toBeVisible();
+  await expect(page.getByText("Only Till 1 is shown.")).toBeVisible();
+  await page.getByLabel("Till", { exact: true }).selectOption({ label: "Till 2" });
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page.getByText("No sales found.")).toBeVisible();
 
   await page.goto(`/o/${orgId}/reports/vat`);
   const table = page.getByTestId("report-table");

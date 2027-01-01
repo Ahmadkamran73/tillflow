@@ -123,14 +123,15 @@ Hostinger runs the build and start commands you give it, and `next start` works 
 
 ### Sending from tillflow.ie
 
-The mailboxes `no-reply@`, `support@` and `info@tillflow.ie` exist, and the domain's MX, SPF, DKIM and
+The mailboxes `no-reply@` (with the hyphen; `noreply@` does not exist), `support@` and `info@tillflow.ie` exist, and the domain's MX, SPF, DKIM and
 DMARC records are in place for Hostinger mail (checked 2026-12-30). Mail sent through Gmail does not
 carry them, which is a common reason for landing in spam. To switch:
 
 1. hPanel > Emails > `no-reply@tillflow.ie`: set a password and keep it in the password manager.
 2. hPanel > each app > Environment variables: `SMTP_HOST=smtp.hostinger.com`, `SMTP_PORT=465`,
    `SMTP_USER=no-reply@tillflow.ie`, `SMTP_PASS` = that password, `EMAIL_FROM=no-reply@tillflow.ie`,
-   `ALERT_FROM=no-reply@tillflow.ie`. Restart or redeploy the app.
+   `ALERT_FROM=no-reply@tillflow.ie`. Restart or redeploy the app. Do this by hand: the Hostinger API
+   masks the values and replaces the whole set, so a script would wipe the others.
 3. Supabase > Authentication > Emails > SMTP settings, in each project: the same host, port, user and
    password, sender `no-reply@tillflow.ie`, sender name `Tillflow`.
 4. Send a test to Gmail and to a Microsoft address. In Gmail, "Show original" must say PASS for SPF,
