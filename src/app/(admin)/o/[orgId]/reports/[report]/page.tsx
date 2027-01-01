@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DownloadIcon } from "lucide-react";
+import { LinkPending } from "@/components/back-office/link-pending";
 import { FocusMessage } from "@/components/back-office/focus-message";
 import { Button } from "@/components/ui/button";
 import { ReportTableView } from "@/components/reports/report-table";
@@ -26,7 +27,8 @@ export async function generateMetadata({
   return { title: `${title} · ${t("app.name")}` };
 }
 
-const pill = "border-input flex h-12 items-center rounded-full border px-5 text-sm font-medium";
+const pill =
+  "border-input flex h-12 items-center rounded-full gap-2 border px-5 text-sm font-medium";
 const field =
   "border-input bg-background h-12 rounded-lg border px-3 text-base outline-none focus-visible:ring-3 md:text-sm";
 
@@ -107,7 +109,16 @@ export default async function ReportPage({
           <label htmlFor="to" className="text-sm font-medium">
             {t("reports.filter.to")}
           </label>
-          <input id="to" name="to" type="date" required defaultValue={p.to} className={field} aria-invalid={invalid || undefined} aria-describedby={invalid ? "range-error" : undefined} />
+          <input
+            id="to"
+            name="to"
+            type="date"
+            required
+            defaultValue={p.to}
+            className={field}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? "range-error" : undefined}
+          />
         </div>
         {searchable ? (
           <div className="flex min-w-48 flex-col gap-1.5">
@@ -152,6 +163,7 @@ export default async function ReportPage({
           >
             {current(quick[k]) ? "✓ " : ""}
             {t(`reports.preset.${k}`)}
+            <LinkPending />
           </Link>
         ))}
         {isVat ? (
@@ -163,6 +175,7 @@ export default async function ReportPage({
             >
               {current(quick.vatPeriod) ? "✓ " : ""}
               {t("reports.preset.vatPeriod")}
+              <LinkPending />
             </Link>
             <Link
               href={range(quick.lastVatPeriod)}
@@ -171,6 +184,7 @@ export default async function ReportPage({
             >
               {current(quick.lastVatPeriod) ? "✓ " : ""}
               {t("reports.preset.lastVatPeriod")}
+              <LinkPending />
             </Link>
           </>
         ) : null}

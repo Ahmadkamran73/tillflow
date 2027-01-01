@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkPending } from "@/components/back-office/link-pending";
 import { useState } from "react";
 import { cn } from "cn";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
@@ -68,29 +69,33 @@ function NavList({
   return (
     <nav aria-label={t("nav.label")}>
       <ul className="flex flex-col gap-1">
-        {items.filter((i) => !i.ownerOnly || role === "owner").map(({ slug, label, Icon }) => {
-          const href = `/o/${orgId}/${slug}`;
-          const active = pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <li key={slug}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                onClick={onNavigate}
-                className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-sm border-l-[3px] px-3 text-sm font-medium transition-colors",
-                  collapsible && "md:justify-center lg:justify-start",
-                  active
-                    ? "border-ember bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground border-transparent",
-                )}
-              >
-                <Icon aria-hidden className={cn("size-5 shrink-0", active && "text-ember")} />
-                <span className={cn(collapsible && "md:sr-only lg:not-sr-only")}>{t(label)}</span>
-              </Link>
-            </li>
-          );
-        })}
+        {items
+          .filter((i) => !i.ownerOnly || role === "owner")
+          .map(({ slug, label, Icon }) => {
+            const href = `/o/${orgId}/${slug}`;
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <li key={slug}>
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={onNavigate}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 rounded-sm border-l-[3px] px-3 text-sm font-medium transition-colors",
+                    collapsible && "md:justify-center lg:justify-start",
+                    active
+                      ? "border-ember bg-sidebar-accent text-sidebar-accent-foreground"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground border-transparent",
+                  )}
+                >
+                  <LinkPending>
+                    <Icon aria-hidden className={cn("size-5 shrink-0", active && "text-ember")} />
+                  </LinkPending>
+                  <span className={cn(collapsible && "md:sr-only lg:not-sr-only")}>{t(label)}</span>
+                </Link>
+              </li>
+            );
+          })}
       </ul>
     </nav>
   );

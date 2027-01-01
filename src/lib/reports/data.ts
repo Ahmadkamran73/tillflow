@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/auth";
+import { reportError } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import {
   REPORT_DEFS,
@@ -9,6 +10,7 @@ import {
   type ReportId,
   type SerialRow,
   type SummaryRow,
+  type TillRow,
 } from "./registry";
 import type { ReportParams } from "./params";
 import type { ReportTable } from "./table";
@@ -44,6 +46,19 @@ const serialRow = z.object({
 });
 const coversRow = z.object({ day: z.string(), tabs: n, covers: n, sales_cents: n });
 
+const tillRow = z.object({
+  register_id: z.uuid(),
+  name: z.string(),
+  sales_count: n,
+  gross_cents: n,
+  vat_cents: n,
+  cash_cents: n,
+  card_cents: n,
+  other_cents: n,
+  refund_count: n,
+  refund_gross_cents: n,
+});
+
 export type LoadedReport = { table: ReportTable; truncated: boolean };
 
 /** Raw rows of one report for the signed-in manager (RLS and the role check apply). */
@@ -52,7 +67,12 @@ export async function loadRows(
   id: ReportId,
   p: ReportParams,
   locationId: string | null = null,
-): Promise<{ summary?: SummaryRow[]; serials?: SerialRow[]; covers?: CoversRow[] }> {
+): Promise<{
+  summary?: SummaryRow[];
+  serials?: SerialRow[];
+  covers?: CoversRow[];
+  tills?: TillRow[];
+}> {
   const supabase = await createSupabaseServerClient();
   const src = REPORT_DEFS[id].source;
   const fail = () => new Error("Could not load the report");
@@ -79,6 +99,15 @@ export async function loadRows(
     if (error) throw fail();
     return { serials: z.array(serialRow).parse(data) };
   }
+  if (src.from === "tills") {
+    const { data, error } = await supabase.rpc("report_tills", {
+      p_org: orgId,
+      p_from: p.from,
+      p_to: p.to,
+    });
+    if (error) throw fail();
+    return { tills: z.array(tillRow).parse(data) };
+  }
   const { data, error } = await supabase.rpc("report_covers", {
     p_org: orgId,
     p_from: p.from,
@@ -96,9 +125,31 @@ export async function loadReport(
   timeZone: string,
 ): Promise<LoadedReport> {
   const rows = await loadRows(orgId, id, p);
-  const count = (rows.summary ?? rows.serials ?? rows.covers ?? []).length;
+  const count = (rows.summary ?? rows.serials ?? rows.covers ?? rows.tills ?? []).length;
   return {
-    table: buildTable(id, rows, t("reports.total"), timeZone),
+    table: buildTable(
+      id,
+      rows,
+      t(id === "sales-by-till" ? "reports.allTills" : "reports.total"),
+      timeZone,
+    ),
     truncated: count >= ROW_LIMIT,
   };
+}
+
+/**
+ * Today's sales by till for the Sales page. Null when the database cannot answer (the app can go
+ * live minutes before migration 0075 does): the page then leaves the panel out.
+ */
+export async function loadTillsToday(
+  orgId: string,
+  today: string,
+  timeZone: string,
+): Promise<ReportTable | null> {
+  try {
+    return (await loadReport(orgId, "sales-by-till", { from: today, to: today }, timeZone)).table;
+  } catch (error) {
+    await reportError(error, { source: "server", route: "sales-by-till" });
+    return null;
+  }
 }

@@ -31,8 +31,22 @@ export type SerialRow = {
 };
 export type CoversRow = { day: string; tabs: number; covers: number; sales_cents: number };
 
+export type TillRow = {
+  register_id: string;
+  name: string;
+  sales_count: number;
+  gross_cents: number;
+  vat_cents: number;
+  cash_cents: number;
+  card_cents: number;
+  other_cents: number;
+  refund_count: number;
+  refund_gross_cents: number;
+};
+
 export const REPORTS = [
   "sales-by-day",
+  "sales-by-till",
   "sales-by-product",
   "sales-by-category",
   "sales-by-staff",
@@ -48,7 +62,10 @@ export const REPORTS = [
 export type ReportId = (typeof REPORTS)[number];
 
 export type Source =
-  { from: "summary"; dim: string; byDay: boolean } | { from: "serials" } | { from: "covers" };
+  | { from: "summary"; dim: string; byDay: boolean }
+  | { from: "serials" }
+  | { from: "covers" }
+  | { from: "tills" };
 
 type Def = {
   title: MessageKey;
@@ -63,6 +80,11 @@ export const REPORT_DEFS: Record<ReportId, Def> = {
     title: "report.salesByDay",
     blurb: "report.salesByDay.blurb",
     source: { from: "summary", dim: "total", byDay: true },
+  },
+  "sales-by-till": {
+    title: "report.salesByTill",
+    blurb: "report.salesByTill.blurb",
+    source: { from: "tills" },
   },
   "sales-by-product": {
     title: "report.salesByProduct",
@@ -173,7 +195,7 @@ function lineTable(rows: SummaryRow[], title: MessageKey, total: string, first: 
  */
 export function buildTable(
   id: ReportId,
-  data: { summary?: SummaryRow[]; serials?: SerialRow[]; covers?: CoversRow[] },
+  data: { summary?: SummaryRow[]; serials?: SerialRow[]; covers?: CoversRow[]; tills?: TillRow[] },
   total: string,
   timeZone: string,
 ): ReportTable {
@@ -198,6 +220,31 @@ export function buildTable(
         r.discount_cents,
         r.refund_gross_cents,
         net(r),
+      ]);
+      return withTotals(title, columns, cells, total);
+    }
+    case "sales-by-till": {
+      const columns = [
+        col("report.col.till", "text"),
+        col("report.col.sales", "int"),
+        col("report.col.gross", "money"),
+        col("report.col.cash", "money"),
+        col("report.col.card", "money"),
+        col("report.col.otherPaid", "money"),
+        col("report.col.vat", "money"),
+        col("report.col.refunded", "money"),
+        col("report.col.afterRefunds", "money"),
+      ];
+      const cells = (data.tills ?? []).map((r): Cell[] => [
+        r.name,
+        r.sales_count,
+        r.gross_cents,
+        r.cash_cents,
+        r.card_cents,
+        r.other_cents,
+        r.vat_cents,
+        r.refund_gross_cents,
+        r.gross_cents - r.refund_gross_cents,
       ]);
       return withTotals(title, columns, cells, total);
     }

@@ -28,6 +28,11 @@ tips, customer reports, an interactive chart.
   for a bounded range). Rebuilt per day by `ops.rebuild_summary_day` (delete + insert in one transaction,
   advisory lock). A trigger on `sales` and `refunds` marks the shop-local day dirty, so an offline sale
   that lands days late is rebuilt; the job runs every 5 minutes and a nightly job re-marks the last 3 days.
+- **Sales by till** (added 2027-01-01) reads `public.report_tills`: raw sales, payments and refunds for the
+  range, like covers, so it needs no rebuild and is never behind. One row per till with cash, card and other
+  payments (together the takings), VAT and refunds; the last row, "All tills", adds them up. A refund counts
+  at the till that gave it. Tips are not in it (see Payments). The Sales page shows the same table for today and can
+  list one till's sales (`?till=`), both only when the business has more than one till.
 - **Reports are bounded:** at most 366 days from the screen (the database allows 400) and 5,000 rows.
   So a report is made while the request waits; only the whole-account ZIP is a background job.
   (The plan said "large exports run in the background and email a signed link"; with these bounds a

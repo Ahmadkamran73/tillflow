@@ -26,6 +26,7 @@ export const enIE = {
   "theme.system": "Match device",
 
   "nav.label": "Back office",
+  "page.loading": "Loading…",
   "nav.open": "Open menu",
   "nav.close": "Close menu",
   "nav.dashboard": "Dashboard",

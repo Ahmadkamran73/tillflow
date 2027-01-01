@@ -7,6 +7,7 @@ export const reportsEnIE = {
     "Try a wider range. Sales rung up offline appear once the till is back online.",
   "reports.back": "All reports",
   "reports.total": "Total",
+  "reports.allTills": "All tills",
   "reports.open": "Open {name}",
 
   "reports.filter.label": "Dates",
@@ -41,6 +42,9 @@ export const reportsEnIE = {
 
   "report.salesByDay": "Sales by day",
   "report.salesByDay.blurb": "Takings, VAT, discounts and refunds for each day.",
+  "report.salesByTill": "Sales by till",
+  "report.salesByTill.blurb":
+    "What each till took, by cash and card, with all tills added together.",
   "report.salesByProduct": "Sales by product",
   "report.salesByProduct.blurb": "What sold, how many, and what came back.",
   "report.salesByCategory": "Sales by category",
@@ -67,6 +71,10 @@ export const reportsEnIE = {
 
   "report.col.date": "Date",
   "report.col.sales": "Sales",
+  "report.col.till": "Till",
+  "report.col.cash": "Cash",
+  "report.col.card": "Card",
+  "report.col.otherPaid": "Other payments",
   "report.col.gross": "Takings",
   "report.col.net": "Net (ex VAT)",
   "report.col.vat": "VAT",

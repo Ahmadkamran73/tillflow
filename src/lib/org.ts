@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { z } from "zod";
 import { businessTypes } from "@/config/business-type-presets";
 import { createSupabaseServerClient } from "@/lib/auth";
@@ -15,8 +16,8 @@ const orgRow = z.object({
   service_charge_bp: z.number().int(),
 });
 
-/** An organisation the caller belongs to. RLS returns nothing for any other org. */
-export async function getOrganisation(orgId: string) {
+/** An organisation the caller belongs to. RLS returns nothing for any other org. Read once per request. */
+export const getOrganisation = cache(async (orgId: string) => {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("organisations")
@@ -38,7 +39,7 @@ export async function getOrganisation(orgId: string) {
     refundOverrideCents: row.refund_override_cents,
     serviceChargeBp: row.service_charge_bp,
   };
-}
+});
 
 /** Why the business type can no longer be changed, or null while it still can. */
 export async function businessTypeLock(orgId: string): Promise<"sales" | "changed" | null> {
