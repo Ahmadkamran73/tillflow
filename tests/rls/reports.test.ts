@@ -861,3 +861,53 @@ describe("days on a clock-change weekend (Europe/Dublin)", () => {
       );
     }));
 });
+
+describe("refresh_reports", () => {
+  const refresh = async (ctx: Ctx, actor: Shop["owner"] | null, org: string) =>
+    (
+      await ctx.as(
+        actor,
+        () =>
+          ctx.sql`select public.refresh_reports(${org}, current_date - 2, current_date + 1) as n`,
+      )
+    )[0]!.n as boolean;
+  const marked = async (ctx: Ctx, org: string) =>
+    (await ctx.sql`select 1 from report_dirty_days where org_id = ${org}`).length;
+  const total = async (ctx: Ctx, org: string) =>
+    Number(
+      (
+        await ctx.sql`select coalesce(sum(gross_cents), 0) as n from daily_sales_summary
+                       where org_id = ${org} and dim = 'total'`
+      )[0]!.n,
+    );
+
+  it("a manager opening the dashboard sees a sale at once; only their own shop is rebuilt", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      await sell(ctx, a, { seq: 1 });
+      await sell(ctx, b, { seq: 1 });
+      expect(await total(ctx, a.orgId)).toBe(0);
+      expect(await refresh(ctx, a.manager, a.orgId)).toBe(true);
+      expect(await total(ctx, a.orgId)).toBe(700);
+      expect(await marked(ctx, a.orgId)).toBe(0);
+      expect(await marked(ctx, b.orgId)).toBe(1);
+      expect(await refresh(ctx, a.owner, a.orgId)).toBe(false); // nothing waiting: nothing to do
+      await sell(ctx, a, { seq: 2 });
+      // Days outside the range are left to the job.
+      await ctx.sql`insert into report_dirty_days (org_id, location_id, day)
+                    values (${a.orgId}, ${a.locationId}, current_date - 40)`;
+      expect(await refresh(ctx, a.owner, a.orgId)).toBe(true);
+      expect(await refresh(ctx, a.owner, a.orgId)).toBe(false);
+      expect(await marked(ctx, a.orgId)).toBe(1);
+      expect(await total(ctx, a.orgId)).toBe(1400);
+    }));
+
+  it("cashiers, signed-out callers and another shop are refused", () =>
+    inWorld(async (ctx) => {
+      const { a, b } = ctx.world;
+      await sell(ctx, a, { seq: 1 });
+      for (const actor of [a.cashier, b.owner, null])
+        await ctx.denied(() => refresh(ctx, actor, a.orgId));
+      expect(await marked(ctx, a.orgId)).toBe(1);
+    }));
+});

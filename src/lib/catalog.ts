@@ -14,6 +14,7 @@ const productRow = z.object({
   tax_category: z.string(),
   takeaway_tax_category: z.string().nullable(),
   track_stock: z.boolean(),
+  vat_from_category: z.boolean().default(false),
 });
 const variantRow = z.object({
   id: uuid,
@@ -188,6 +189,7 @@ export async function listProducts(
         id: p.id,
         name: p.name,
         categoryId: p.category_id,
+        taxCategory: p.tax_category,
         trackStock: p.track_stock,
         variantCount: mine.length,
         minPrice: prices.length ? Math.min(...prices) : null,
@@ -204,7 +206,7 @@ export async function getProduct(orgId: string, productId: string) {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("products")
-    .select("id, name, category_id, tax_category, takeaway_tax_category, track_stock")
+    .select("*") // vat_from_category is missing until migration 0077 has been applied
     .eq("org_id", orgId)
     .eq("id", productId)
     .is("archived_at", null)
@@ -241,6 +243,7 @@ export async function getProduct(orgId: string, productId: string) {
     categoryId: p.category_id,
     taxCategory: p.tax_category,
     takeawayTaxCategory: p.takeaway_tax_category,
+    vatFromCategory: p.vat_from_category,
     trackStock: p.track_stock,
     modifierGroupIds: z
       .array(z.object({ group_id: uuid }))

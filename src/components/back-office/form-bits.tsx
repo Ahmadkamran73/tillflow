@@ -60,14 +60,19 @@ export function TextField({
 
 export function SelectField({
   id,
+  name,
   label,
   value,
   onChange,
   errors,
   className,
+  noteId,
   children,
 }: {
   id: string;
+  name?: string;
+  /** Another element that says something about the choice. */
+  noteId?: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -80,10 +85,11 @@ export function SelectField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <select
         id={id}
+        name={name}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={errors?.length ? true : undefined}
-        aria-describedby={describedBy(id, errors)}
+        aria-describedby={[noteId, describedBy(id, errors)].filter(Boolean).join(" ") || undefined}
         className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive h-12 w-full rounded-lg border px-2.5 text-base outline-none focus-visible:ring-3 md:text-sm"
       >
         {children}

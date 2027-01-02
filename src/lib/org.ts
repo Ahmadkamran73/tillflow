@@ -56,11 +56,26 @@ export async function listCategories(orgId: string) {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("categories")
-    .select("id, name, colour")
+    .select("*") // the VAT columns are missing until migration 0077 has been applied
     .eq("org_id", orgId)
     .order("sort");
   if (error) throw new Error("Could not load categories");
   return z
-    .array(z.object({ id: z.string(), name: z.string(), colour: z.string().nullable() }))
-    .parse(data);
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        colour: z.string().nullable(),
+        tax_category: z.string().nullable().default(null),
+        takeaway_tax_category: z.string().nullable().default(null),
+      }),
+    )
+    .parse(data)
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      colour: c.colour,
+      taxCategory: c.tax_category,
+      takeawayTaxCategory: c.takeaway_tax_category,
+    }));
 }

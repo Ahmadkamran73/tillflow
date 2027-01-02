@@ -19,8 +19,9 @@ export type ImportItem = {
   ref: string;
   rows: number[];
   category: string | null;
-  /** tax_set / track_set: the file gave a value, so an update may change it (else it is kept). */
-  product: ProductData["product"] & { tax_set: boolean; track_set: boolean };
+  /** tax_set / track_set: the file gave a value, so an update may change it (else it is kept).
+      own_vat: the file gave a VAT rate, if only for take-away: a new product then has its own. */
+  product: ProductData["product"] & { tax_set: boolean; own_vat: boolean; track_set: boolean };
   /** attr_set: the attribute keys the file gave a value for; an update changes only those. */
   variants: (ProductData["variants"][number] & { attr_set: string[] })[];
 };
@@ -119,6 +120,7 @@ export function buildItems(
     key: string;
     attrSet: string[];
     taxSet: boolean;
+    ownVat: boolean;
     trackSet: boolean;
   }[] = [];
   const seen = { sku: new Map<string, number>(), barcode: new Map<string, number>() };
@@ -223,8 +225,11 @@ export function buildItems(
         row,
         raw,
         category: category || null,
-        attrSet: (Object.keys(ATTRIBUTE_OF) as Field[]).filter((f) => get(f) !== "").map((f) => ATTRIBUTE_OF[f]!),
+        attrSet: (Object.keys(ATTRIBUTE_OF) as Field[])
+          .filter((f) => get(f) !== "")
+          .map((f) => ATTRIBUTE_OF[f]!),
         taxSet: tax !== "" && tax !== null,
+        ownVat: (tax !== "" && tax !== null) || (takeaway !== "" && takeaway !== null),
         trackSet: get("trackStock") !== "",
         key: type === "clothing" ? `${style.toLowerCase()}|${raw.taxCategory}` : `row:${row}`,
       });
@@ -269,7 +274,13 @@ export function buildItems(
       ref: String(members[0]!.row),
       rows: members.map((m) => m.row),
       category: first.category,
-      product: { ...checked.data.product, tax_set: first.taxSet, track_set: first.trackSet },
+      product: {
+        ...checked.data.product,
+        // One row of a style that states its VAT states it for the product.
+        tax_set: members.some((m) => m.taxSet),
+        own_vat: members.some((m) => m.ownVat),
+        track_set: first.trackSet,
+      },
       variants: checked.data.variants.map((v, i) => ({ ...v, attr_set: members[i]!.attrSet })),
     });
   }

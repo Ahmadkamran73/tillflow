@@ -1,7 +1,7 @@
 import "server-only";
 import type { BusinessType, DashboardTile } from "@/config/business-type-presets";
-import { addDays } from "./params";
-import { loadRows } from "./data";
+import { comparedWith } from "./params";
+import { loadRows, refreshReports } from "./data";
 import type { SummaryRow } from "./registry";
 
 export type DayFigures = {
@@ -13,32 +13,31 @@ export type DayFigures = {
 export type TopRow = { label: string; qty: number; grossCents: number };
 
 export type DashboardData = {
-  today: DayFigures;
-  lastWeek: DayFigures;
-  /** The same weekday a week ago (`YYYY-MM-DD`), for the "Up on last Tuesday" text. */
-  lastWeekDay: string;
+  now: DayFigures;
+  before: DayFigures;
+  /** The period `before` covers, and how many days that is. */
+  compared: { from: string; to: string; days: number };
   top: TopRow[];
   hours: { hour: string; grossCents: number; sales: number }[];
   brands: TopRow[];
   sizes: TopRow[];
-  serialsToday: number;
+  serialsSold: number;
   covers: { covers: number; spendPerCoverBase: number } | null;
-  /** True when no sale was recorded in the last 7 days (shows the first-sale panel). */
+  /** True when no sale or refund was recorded in the period. */
   quiet: boolean;
 };
 
-const zero: DayFigures = { takingsCents: 0, transactions: 0, vatCents: 0, tipsCents: 0 };
-
-/** Sales less refunds for one summary row, all from stored cents. */
-const figures = (r: SummaryRow | undefined): DayFigures =>
-  r
-    ? {
-        takingsCents: r.gross_cents - r.refund_gross_cents,
-        transactions: r.sales_count,
-        vatCents: r.vat_cents - r.refund_vat_cents,
-        tipsCents: r.tips_cents,
-      }
-    : zero;
+const sum = (rows: SummaryRow[] | undefined): DayFigures => {
+  const total = { takingsCents: 0, transactions: 0, vatCents: 0, tipsCents: 0 };
+  // Sales less refunds, all from stored cents.
+  for (const r of rows ?? []) {
+    total.takingsCents += r.gross_cents - r.refund_gross_cents;
+    total.transactions += r.sales_count;
+    total.vatCents += r.vat_cents - r.refund_vat_cents;
+    total.tipsCents += r.tips_cents;
+  }
+  return total;
+};
 
 const top = (rows: SummaryRow[] | undefined, n = 5): TopRow[] =>
   [...(rows ?? [])]
@@ -48,49 +47,53 @@ const top = (rows: SummaryRow[] | undefined, n = 5): TopRow[] =>
     .map((r) => ({ label: r.label, qty: r.qty, grossCents: r.gross_cents }));
 
 /**
- * What the dashboard shows, read only from the pre-aggregated summary (never the raw sales):
- * today against the same weekday last week, the best sellers of the last 7 days, and the tiles
- * the shop's business type asks for.
+ * What the dashboard shows for a range of shop-local days, read from the pre-aggregated summary
+ * (brought up to date first) and never from the raw sales: the figures against the period before,
+ * the best sellers, and the tiles the shop's business type asks for.
  */
 export async function loadDashboard(
   orgId: string,
-  today: string,
+  range: { from: string; to: string },
   type: BusinessType,
   tiles: readonly DashboardTile[],
 ): Promise<DashboardData> {
-  const lastWeekDay = addDays(today, -7);
-  const week = { from: addDays(today, -6), to: today };
-  const two = { from: lastWeekDay, to: today };
-  const day = { from: today, to: today };
+  const p = { from: range.from, to: range.to };
+  const compared = comparedWith(p.from, p.to);
+  await refreshReports(orgId, { from: compared.from, to: p.to });
   const want = (t: DashboardTile) => tiles.includes(t);
 
-  const [days, products, hours, brands, sizes, serials, covers] = await Promise.all([
-    loadRows(orgId, "sales-by-day", two),
-    loadRows(orgId, "sales-by-product", week),
-    want("salesByHour") ? loadRows(orgId, "sales-by-hour", day) : null,
-    want("salesByBrand") ? loadRows(orgId, "sales-by-brand", week) : null,
-    want("salesBySizeColour") ? loadRows(orgId, "sales-by-size-colour", week) : null,
-    want("serialsSold") ? loadRows(orgId, "serials", day) : null,
+  const [days, beforeDays, products, hours, brands, sizes, serials, covers] = await Promise.all([
+    loadRows(orgId, "sales-by-day", p),
+    loadRows(orgId, "sales-by-day", { from: compared.from, to: compared.to }),
+    want("fastestMovers") ? loadRows(orgId, "sales-by-product", p) : null,
+    want("salesByHour") ? loadRows(orgId, "sales-by-hour", p) : null,
+    want("salesByBrand") ? loadRows(orgId, "sales-by-brand", p) : null,
+    want("salesBySizeColour") ? loadRows(orgId, "sales-by-size-colour", p) : null,
+    want("serialsSold") ? loadRows(orgId, "serials", p) : null,
     type === "restaurant" && (want("covers") || want("spendPerCover"))
-      ? loadRows(orgId, "covers", day)
+      ? loadRows(orgId, "covers", p)
       : null,
   ]);
 
-  const byDay = new Map((days.summary ?? []).map((r) => [r.day, r]));
-  const coverRow = covers?.covers?.[0];
+  const coverRows = covers?.covers ?? [];
   return {
-    today: figures(byDay.get(today)),
-    lastWeek: figures(byDay.get(lastWeekDay)),
-    lastWeekDay,
-    top: top(products.summary),
+    now: sum(days.summary),
+    before: sum(beforeDays.summary),
+    compared,
+    top: top(products?.summary),
     hours: (hours?.summary ?? [])
       .map((r) => ({ hour: r.label, grossCents: r.gross_cents, sales: r.sales_count }))
       .sort((a, b) => b.grossCents - a.grossCents)
       .slice(0, 3),
     brands: top(brands?.summary),
     sizes: top(sizes?.summary),
-    serialsToday: serials?.serials?.length ?? 0,
-    covers: coverRow ? { covers: coverRow.covers, spendPerCoverBase: coverRow.sales_cents } : null,
-    quiet: (products.summary ?? []).length === 0 && byDay.size === 0,
+    serialsSold: serials?.serials?.length ?? 0,
+    covers: coverRows.length
+      ? {
+          covers: coverRows.reduce((n, r) => n + r.covers, 0),
+          spendPerCoverBase: coverRows.reduce((n, r) => n + r.sales_cents, 0),
+        }
+      : null,
+    quiet: (days.summary ?? []).length === 0,
   };
 }

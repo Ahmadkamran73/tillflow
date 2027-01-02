@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { BrandMark } from "./_components/brand-mark";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { Showcase } from "./_components/showcase";
 
 /**

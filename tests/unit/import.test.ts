@@ -327,7 +327,10 @@ describe("buildItems", () => {
 
 describe("upload abuse limits", () => {
   it("refuses an xlsx that inflates past the cap", async () => {
-    const bomb = buildZip([...BASE, { name: "xl/worksheets/sheet1.xml", data: Buffer.alloc(150 * 1024 * 1024) }]);
+    const bomb = buildZip([
+      ...BASE,
+      { name: "xl/worksheets/sheet1.xml", data: Buffer.alloc(150 * 1024 * 1024) },
+    ]);
     expect(bomb.length).toBeLessThan(1024 * 1024);
     expect(await code("bomb.xlsx", bomb)).toBe("size");
   });
@@ -367,6 +370,35 @@ describe("upload abuse limits", () => {
     expect(r.items[0]!.variants[0]!.attr_set).toEqual([]);
     expect(r.items[1]!.product.tax_set).toBe(true);
     expect(r.items[1]!.variants[0]!.attr_set).toEqual(["depositCents"]);
+  });
+
+  it("a stated VAT counts for the whole style, and a take-away rate alone is the product's own", () => {
+    const style = buildItems(
+      ID,
+      "clothing",
+      [
+        { Name: "Jacket", Price: "50", VAT: "", Size: "S", Colour: "Red" },
+        { Name: "Jacket", Price: "50", VAT: "23", Size: "M", Colour: "Red" },
+      ],
+      { name: "Name", price: "Price", taxCategory: "VAT", size: "Size", colour: "Colour" },
+    );
+    expect(style.items).toHaveLength(1);
+    expect(style.items[0]!.product).toMatchObject({ tax_set: true, own_vat: true });
+    const cafe = buildItems(
+      ID,
+      "cafe",
+      [
+        { Name: "Sandwich", Price: "6", VAT: "", Away: "0" },
+        { Name: "Soup", Price: "6", VAT: "", Away: "" },
+      ],
+      { name: "Name", price: "Price", taxCategory: "VAT", takeawayTaxCategory: "Away" },
+    );
+    expect(cafe.items[0]!.product).toMatchObject({
+      tax_set: false,
+      own_vat: true,
+      takeaway_tax_category: "ZERO",
+    });
+    expect(cafe.items[1]!.product.own_vat).toBe(false);
   });
 });
 describe("xlsx through the isolated parser (zip-level attacks: import-xlsx-zip.test.ts; sandbox: import-sandbox.test.ts)", () => {

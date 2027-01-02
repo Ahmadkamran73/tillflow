@@ -31,6 +31,8 @@ export type RawProduct = {
   categoryId: string;
   taxCategory: string;
   takeawayTaxCategory: string;
+  /** Follow the category when it has a rate; the database then takes the category's, not ours. */
+  vatFromCategory: boolean;
   trackStock: boolean;
   ageRestricted: boolean;
   deposit: string;
@@ -53,6 +55,7 @@ export type ProductData = {
     category_id: string | null;
     tax_category: string;
     takeaway_tax_category: string | null;
+    vat_from_category: boolean;
     track_stock: boolean;
   };
   variants: {
@@ -88,6 +91,7 @@ export const rawProductSchema = z.object({
   categoryId: z.string().max(40),
   taxCategory: z.string().max(40),
   takeawayTaxCategory: z.string().max(40),
+  vatFromCategory: z.boolean().default(false), // a page opened before this field existed
   trackStock: z.boolean(),
   ageRestricted: z.boolean(),
   deposit: z.string().max(40),
@@ -115,6 +119,7 @@ export function emptyProduct(type: BusinessType, productId: string, variantId: s
     // Served food and drink is the common case in a cafe or restaurant.
     taxCategory: type === "cafe" || type === "restaurant" ? "CATERING" : "STANDARD",
     takeawayTaxCategory: "",
+    vatFromCategory: true,
     trackStock: type !== "cafe" && type !== "restaurant",
     ageRestricted: false,
     deposit: "",
@@ -300,6 +305,7 @@ export function parseProductForm(
         category_id: categoryId || null,
         tax_category: raw.taxCategory,
         takeaway_tax_category: takeaway,
+        vat_from_category: raw.vatFromCategory && categoryId !== "",
         track_stock: raw.trackStock,
       },
       variants,
@@ -317,6 +323,7 @@ export function rawFromProduct(
     categoryId: string | null;
     taxCategory: string;
     takeawayTaxCategory: string | null;
+    vatFromCategory: boolean;
     trackStock: boolean;
     modifierGroupIds: string[];
     variants: {
@@ -338,6 +345,7 @@ export function rawFromProduct(
     categoryId: product.categoryId ?? "",
     taxCategory: product.taxCategory,
     takeawayTaxCategory: product.takeawayTaxCategory ?? "",
+    vatFromCategory: product.vatFromCategory,
     trackStock: product.trackStock,
     ageRestricted: a.ageRestricted === true,
     deposit: typeof a.depositCents === "number" ? centsToInput(a.depositCents) : "",

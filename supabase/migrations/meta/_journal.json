@@ -267,6 +267,13 @@
       "when": 1798630580570,
       "tag": "0071_vat_status_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798884299074,
+      "tag": "0077_category_vat",
+      "breakpoints": true
     }
   ]
 }

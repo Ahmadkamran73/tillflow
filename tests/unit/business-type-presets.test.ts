@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { businessTypes, presets, variantAttributes } from "@/config/business-type-presets";
+import { recommendedVat } from "@/lib/category-vat";
+import { TAX_CATEGORIES } from "@/lib/money";
 import { irishVatNumber, onboardingInput } from "@/lib/onboarding";
 
 describe("business-type presets", () => {
@@ -20,7 +22,9 @@ describe("business-type presets", () => {
     const body = sql.slice(sql.indexOf("  values"), sql.indexOf("$$;"));
     const rows = [...body.matchAll(/\('(\w+)'(?:::[\w.]+)?, '([^']+)', '(#\w{6})'\)/g)];
     expect(rows.map(([, type, name, colour]) => ({ type, name, colour }))).toEqual(
-      businessTypes.flatMap((type) => presets[type].starterCategories.map((c) => ({ type, ...c }))),
+      businessTypes.flatMap((type) =>
+        presets[type].starterCategories.map((c) => ({ type, name: c.name, colour: c.colour })),
+      ),
     );
   });
 
@@ -49,6 +53,36 @@ describe("business-type presets", () => {
     expect(presets.clothing.productFields).toContain("variantMatrix");
     expect(presets.cafe.productFields).toContain("allergens");
     expect(presets.general.productFields).toContain("deposit");
+  });
+});
+
+describe("recommended VAT of a category", () => {
+  it("every starter has a rate or says why not, and catering always has a take-away rate", () => {
+    for (const type of businessTypes)
+      for (const c of presets[type].starterCategories) {
+        expect(Boolean(c.vat || c.hint), c.name).toBe(true);
+        if (c.vat?.tax === "CATERING") expect(c.vat.takeaway, c.name).toBe("CATERING");
+      }
+  });
+
+  it("goes by the name, in any case; unknown names get none", () => {
+    expect(recommendedVat("electronics", "phones").vat).toEqual({ tax: "STANDARD" });
+    expect(recommendedVat("cafe", " Hot drinks ").vat?.tax).toBe("CATERING");
+    expect(recommendedVat("clothing", "Kids")).toEqual({ vat: { tax: "ZERO" }, hint: "kids" });
+    expect(recommendedVat("general", "Grocery")).toEqual({ vat: null, hint: "grocery" });
+    expect(recommendedVat("general", "Books").vat?.tax).toBe("ZERO");
+    expect(recommendedVat("general", "constructor")).toEqual({ vat: null, hint: null });
+  });
+
+  it("the database knows the same VAT codes (migration 0077)", () => {
+    const sql = readFileSync("supabase/migrations/0077_category_vat.sql", "utf8");
+    const codes = /"tax_category" in \(([^)]+)\)/.exec(sql)![1]!;
+    expect(
+      codes
+        .split(",")
+        .map((c) => c.replaceAll("'", ""))
+        .sort(),
+    ).toEqual([...TAX_CATEGORIES].sort());
   });
 });
 

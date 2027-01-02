@@ -117,6 +117,9 @@ test("onboarding steps, then the back office in light and dark", async ({ page }
     "settings/export",
     "billing",
     "products/import",
+    "products/categories",
+    "products/categories/new",
+    "dashboard?range=thisWeek",
   ];
   for (const p of pages) {
     await go(page, `/o/${orgId}/${p}`);

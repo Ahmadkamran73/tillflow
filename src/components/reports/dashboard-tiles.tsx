@@ -3,13 +3,10 @@ import type { DashboardTile } from "@/config/business-type-presets";
 import { t } from "@/lib/i18n";
 import { formatCents, roundHalfUp } from "@/lib/money";
 import type { DashboardData, TopRow } from "@/lib/reports/dashboard";
+import type { DashboardRange } from "@/lib/reports/params";
 
 const label = "text-muted-foreground font-mono text-xs tracking-wide";
 const value = "text-title xl:text-amount font-mono tabular-nums [overflow-wrap:anywhere]";
-
-/** Today is part of a day and last week's is a whole one, so say what last week was, not up or down. */
-const lastWeekText = (weekday: string, shown: string) =>
-  t("dash.lastWeekWas", { weekday, value: shown });
 
 function TopList({ rows, empty }: { rows: TopRow[]; empty: string }) {
   if (rows.length === 0) return <p className="text-muted-foreground text-sm">{empty}</p>;
@@ -33,18 +30,37 @@ export function DashboardTiles({
   orgId,
   tiles,
   data,
-  timeZone,
+  range,
   lowProducts,
 }: {
   orgId: string;
   tiles: readonly DashboardTile[];
   data: DashboardData;
-  timeZone: string;
+  range: DashboardRange | null;
   lowProducts: number;
 }) {
-  const weekday = new Intl.DateTimeFormat("en-IE", { weekday: "long", timeZone }).format(
-    new Date(`${data.lastWeekDay}T12:00:00Z`),
-  );
+  const date = new Intl.DateTimeFormat("en-IE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC", // a calendar day, already in the shop's own time zone
+  });
+  const { from, to, days } = data.compared;
+  // Says what the period before was, not up or down: today is part of a day and that was a whole one.
+  const before = (shown: string) =>
+    days === 1
+      ? t("dash.beforeDay", {
+          day: date.format(new Date(`${from}T00:00:00Z`)),
+          weekday: new Intl.DateTimeFormat("en-IE", { weekday: "long", timeZone: "UTC" }).format(
+            new Date(`${from}T00:00:00Z`),
+          ),
+          value: shown,
+        })
+      : t("dash.beforeRange", {
+          from: date.format(new Date(`${from}T00:00:00Z`)),
+          to: date.format(new Date(`${to}T00:00:00Z`)),
+          value: shown,
+        });
   const money = formatCents;
   const count = (n: number) => String(n);
 
@@ -53,28 +69,26 @@ export function DashboardTiles({
       case "salesToday":
         return (
           <>
-            <dd className={value}>{money(data.today.takingsCents)}</dd>
+            <dd className={value}>{money(data.now.takingsCents)}</dd>
             <dd className="text-muted-foreground text-sm">
-              {lastWeekText(weekday, money(data.lastWeek.takingsCents))}
+              {before(money(data.before.takingsCents))}
             </dd>
           </>
         );
       case "transactions":
         return (
           <>
-            <dd className={value}>{data.today.transactions}</dd>
+            <dd className={value}>{data.now.transactions}</dd>
             <dd className="text-muted-foreground text-sm">
-              {lastWeekText(weekday, count(data.lastWeek.transactions))}
+              {before(count(data.before.transactions))}
             </dd>
           </>
         );
       case "vatCollected":
         return (
           <>
-            <dd className={value}>{money(data.today.vatCents)}</dd>
-            <dd className="text-muted-foreground text-sm">
-              {lastWeekText(weekday, money(data.lastWeek.vatCents))}
-            </dd>
+            <dd className={value}>{money(data.now.vatCents)}</dd>
+            <dd className="text-muted-foreground text-sm">{before(money(data.before.vatCents))}</dd>
           </>
         );
       case "fastestMovers":
@@ -110,7 +124,7 @@ export function DashboardTiles({
           </dd>
         );
       case "serialsSold":
-        return <dd className={value}>{data.serialsToday}</dd>;
+        return <dd className={value}>{data.serialsSold}</dd>;
       case "salesByHour":
         return data.hours.length === 0 ? (
           <dd className="text-muted-foreground text-sm">{t("tile.empty")}</dd>
@@ -127,7 +141,7 @@ export function DashboardTiles({
           </dd>
         );
       case "tips":
-        return <dd className={value}>{money(data.today.tipsCents)}</dd>;
+        return <dd className={value}>{money(data.now.tipsCents)}</dd>;
       case "covers":
         return <dd className={value}>{data.covers?.covers ?? 0}</dd>;
       case "spendPerCover":
@@ -142,9 +156,9 @@ export function DashboardTiles({
   };
 
   return (
-    <section aria-labelledby="dash-today" className="flex flex-col gap-2">
-      <h2 id="dash-today" className="sr-only">
-        {t("dash.today")}
+    <section aria-labelledby="dash-figures" className="flex flex-col gap-2">
+      <h2 id="dash-figures" className="sr-only">
+        {t("dash.figures")}
       </h2>
       <dl className="surface-panel grid overflow-hidden sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map((tile) => (
@@ -153,7 +167,7 @@ export function DashboardTiles({
             className="border-border -mr-px -mb-px flex min-w-0 flex-col gap-1 border-r border-b p-5"
           >
             <dt className={label}>
-              {tile === "fastestMovers" ? t("dash.top") : t(`tile.${tile}`)}
+              {tile === "salesToday" && range !== "today" ? t("dash.sales") : t(`tile.${tile}`)}
             </dt>
             {body(tile)}
           </div>

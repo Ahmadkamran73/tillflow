@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandMark } from "@/app/(auth)/_components/brand-mark";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { LiveTill } from "@/components/brand/live-till";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LegalLinks } from "@/lib/legal/footer";

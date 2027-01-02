@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { businessTypes } from "@/db/schema/tenancy";
+import type { TaxCategory } from "@/lib/money";
 
 // Business type only switches presets on and off (docs/PLAN.md section 4). Every shop runs the
 // same code and can change any setting later; type-specific product data lives in
@@ -64,10 +65,22 @@ export type ReceiptOptions = {
   tipLine: boolean;
 };
 
+/** A starting point for the owner to check, never advice on one product: `hint` says what differs. */
+export type RecommendedVat = { tax: TaxCategory; takeaway?: TaxCategory };
+export type VatHint = "drinks" | "grocery" | "repairs" | "kids" | "shoes" | "food" | "bakery";
+
+export type StarterCategory = {
+  name: string;
+  colour: string;
+  /** Left out where the goods in it are commonly at different rates: then it is set per product. */
+  vat?: RecommendedVat;
+  hint?: VatHint;
+};
+
 export type Preset = {
   productFields: readonly ProductField[];
   register: RegisterOptions;
-  starterCategories: readonly { name: string; colour: string }[];
+  starterCategories: readonly StarterCategory[];
   dashboardTiles: readonly DashboardTile[];
   receipt: ReceiptOptions;
 };
@@ -97,6 +110,10 @@ const receiptOff: ReceiptOptions = {
   tipLine: false,
 };
 
+const std: RecommendedVat = { tax: "STANDARD" };
+// Eaten in or taken away hot, tea and coffee: 9% both ways (docs/PLAN.md section 12).
+const catering: RecommendedVat = { tax: "CATERING", takeaway: "CATERING" };
+
 const basics = ["salesToday", "transactions", "vatCollected"] as const;
 
 export const presets: Record<BusinessType, Preset> = {
@@ -104,10 +121,10 @@ export const presets: Record<BusinessType, Preset> = {
     productFields: ["barcode", "ageRestricted", "deposit", "bagLevy"],
     register: { ...registerOff, scanFirst: true, cashRounding5c: true, ageCheck: true },
     starterCategories: [
-      { name: "Grocery", colour: "#4F7A3A" },
-      { name: "Drinks", colour: "#2F6690" },
-      { name: "Household", colour: "#7A5C3A" },
-      { name: "Tobacco", colour: "#6B6B6B" },
+      { name: "Grocery", colour: "#4F7A3A", hint: "grocery" },
+      { name: "Drinks", colour: "#2F6690", vat: std, hint: "drinks" },
+      { name: "Household", colour: "#7A5C3A", vat: std },
+      { name: "Tobacco", colour: "#6B6B6B", vat: std },
     ],
     dashboardTiles: [...basics, "fastestMovers", "lowStock"],
     receipt: receiptOff,
@@ -116,9 +133,9 @@ export const presets: Record<BusinessType, Preset> = {
     productFields: ["barcode", "serial", "warranty", "brand", "model"],
     register: { ...registerOff, scanFirst: true, serialPrompt: true },
     starterCategories: [
-      { name: "Phones", colour: "#2F6690" },
-      { name: "Accessories", colour: "#4F7A3A" },
-      { name: "Repairs", colour: "#B5541C" },
+      { name: "Phones", colour: "#2F6690", vat: std },
+      { name: "Accessories", colour: "#4F7A3A", vat: std },
+      { name: "Repairs", colour: "#B5541C", hint: "repairs" },
     ],
     dashboardTiles: [...basics, "salesByBrand", "serialsSold"],
     receipt: { ...receiptOff, warrantyEndDate: true },
@@ -127,10 +144,10 @@ export const presets: Record<BusinessType, Preset> = {
     productFields: ["barcode", "variantMatrix", "season", "styleCode"],
     register: { ...registerOff, scanFirst: true, variantPicker: true, exchangeFlow: true },
     starterCategories: [
-      { name: "Menswear", colour: "#2F6690" },
-      { name: "Womenswear", colour: "#8E3B5B" },
-      { name: "Kids", colour: "#4F7A3A" },
-      { name: "Shoes", colour: "#7A5C3A" },
+      { name: "Menswear", colour: "#2F6690", vat: std },
+      { name: "Womenswear", colour: "#8E3B5B", vat: std },
+      { name: "Kids", colour: "#4F7A3A", vat: { tax: "ZERO" }, hint: "kids" },
+      { name: "Shoes", colour: "#7A5C3A", vat: std, hint: "shoes" },
     ],
     dashboardTiles: [...basics, "salesBySizeColour", "lowStock"],
     receipt: { ...receiptOff, giftReceipt: true },
@@ -147,10 +164,10 @@ export const presets: Record<BusinessType, Preset> = {
       eatInToggle: true,
     },
     starterCategories: [
-      { name: "Hot drinks", colour: "#7A5C3A" },
-      { name: "Cold drinks", colour: "#2F6690" },
-      { name: "Food", colour: "#4F7A3A" },
-      { name: "Bakery", colour: "#B5541C" },
+      { name: "Hot drinks", colour: "#7A5C3A", vat: catering },
+      { name: "Cold drinks", colour: "#2F6690", vat: std, hint: "drinks" },
+      { name: "Food", colour: "#4F7A3A", vat: catering, hint: "food" },
+      { name: "Bakery", colour: "#B5541C", hint: "bakery" },
     ],
     dashboardTiles: [...basics, "salesByHour", "tips"],
     receipt: { ...receiptOff, allergens: true, tipLine: true },
@@ -168,10 +185,10 @@ export const presets: Record<BusinessType, Preset> = {
       eatInToggle: true,
     },
     starterCategories: [
-      { name: "Starters", colour: "#4F7A3A" },
-      { name: "Mains", colour: "#B5541C" },
-      { name: "Desserts", colour: "#8E3B5B" },
-      { name: "Bar", colour: "#2F6690" },
+      { name: "Starters", colour: "#4F7A3A", vat: catering, hint: "food" },
+      { name: "Mains", colour: "#B5541C", vat: catering },
+      { name: "Desserts", colour: "#8E3B5B", vat: catering, hint: "food" },
+      { name: "Bar", colour: "#2F6690", vat: std },
     ],
     dashboardTiles: [...basics, "covers", "spendPerCover", "tips"],
     receipt: { ...receiptOff, allergens: true, tipLine: true },

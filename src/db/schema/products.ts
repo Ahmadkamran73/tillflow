@@ -12,7 +12,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { categories } from "./catalog";
+import { categories, TAX_CATEGORY_SQL } from "./catalog";
 import { locations, organisations } from "./tenancy";
 
 const createdAtCol = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -21,11 +21,6 @@ const orgCol = () =>
   uuid("org_id")
     .notNull()
     .references(() => organisations.id);
-
-// Keep in step with TAX_CATEGORIES in src/lib/money/rates.ts (a unit test compares the two).
-const TAX_CATEGORY_SQL = sql.raw(
-  "('STANDARD','REDUCED','SECOND_REDUCED','ZERO','LIVESTOCK','CATERING','HAIRDRESSING')",
-);
 
 /** A sellable item. Price, barcode and stock live on its variants. Archived, never deleted. */
 export const products = pgTable(
@@ -37,6 +32,8 @@ export const products = pgTable(
     categoryId: uuid("category_id"),
     taxCategory: text("tax_category").notNull(),
     takeawayTaxCategory: text("takeaway_tax_category"),
+    /** True: the two codes above are the category's, kept so by a trigger and by save_category. */
+    vatFromCategory: boolean("vat_from_category").notNull().default(false),
     trackStock: boolean("track_stock").notNull().default(true),
     /** Alert when the product's total on hand (all variants) falls to this or below. Null = no alert. */
     lowStockThreshold: integer("low_stock_threshold"),

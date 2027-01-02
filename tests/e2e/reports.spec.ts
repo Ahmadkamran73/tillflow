@@ -49,14 +49,36 @@ test("two cash sales show on the dashboard, the VAT report and the downloads", a
     )
     .toBe(2);
 
-  // Before the job has run the dashboard cannot know about the sales; after it, it does.
-  await sql`select ops.rebuild_dirty_summaries(500, 0)`;
-
+  // Opening the dashboard brings the figures up to date: the background job is not needed.
   await page.goto(`/o/${orgId}/dashboard`);
   const sales = page.locator("div", { has: page.getByText("Sales today", { exact: true }) }).last();
   await expect(sales).toContainText("€24.70"); // two sales of 12.35: cash rounded to 5c
   await expect(page.getByText("Tea bags").first()).toBeVisible();
   await expect(page.getByText("2 sold")).toBeVisible();
+
+  // The same figures for other days: nothing yesterday, both sales this week, and two dates.
+  await hydrated(page);
+  await page.getByRole("link", { name: "Yesterday" }).click();
+  await expect(page).toHaveURL(/range=yesterday$/);
+  await expect(page.getByRole("heading", { name: "No sales in this period" })).toBeVisible();
+  const takings = page.locator("div", { has: page.getByText("Takings", { exact: true }) }).last();
+  await expect(takings).toContainText("€0.00");
+  await page.getByRole("link", { name: "This week" }).click();
+  await expect(page.getByRole("link", { name: "This week" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(takings).toContainText("€24.70");
+  await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
+  const shopToday = await page.getByLabel("To", { exact: true }).inputValue();
+  const dayBefore = new Date(Date.parse(shopToday) - 2 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("From", { exact: true }).fill(dayBefore);
+  await page.getByRole("button", { name: "Show these dates" }).click();
+  await expect(page).toHaveURL(new RegExp(`from=${dayBefore}&to=${shopToday}$`));
+  await expect(takings).toContainText("€24.70");
+  await page.goto(`/o/${orgId}/dashboard?from=${shopToday}&to=${dayBefore}`);
+  await expect(page.locator("#range-error")).toBeFocused();
+  await expect(page.locator("#range-error")).not.toBeEmpty();
 
   await page.goto(`/o/${orgId}/reports`);
   await expect(page.getByRole("link", { name: "Sales by day" })).toBeVisible();

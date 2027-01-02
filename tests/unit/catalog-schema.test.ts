@@ -28,7 +28,7 @@ const run = (type: BusinessType, patch?: Partial<RawProduct>, isNew = true) =>
 
 describe("parseProductForm", () => {
   it("keeps the DB check in step with the money library categories", () => {
-    const sql = readFileSync("src/db/schema/products.ts", "utf8");
+    const sql = readFileSync("src/db/schema/catalog.ts", "utf8");
     for (const c of TAX_CATEGORIES) expect(sql).toContain(`'${c}'`);
   });
 
@@ -162,6 +162,7 @@ describe("parseProductForm", () => {
       categoryId: null,
       taxCategory: "ZERO",
       takeawayTaxCategory: null,
+      vatFromCategory: false,
       trackStock: true,
       modifierGroupIds: [],
       variants: [

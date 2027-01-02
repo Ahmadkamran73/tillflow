@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FitScale } from "@/components/brand/fit-scale";
 import { LiveTill } from "@/components/brand/live-till";
-import { BrandMark } from "./brand-mark";
+import { BrandMark } from "@/components/brand/brand-mark";
 
 /**
  * The left half of the sign-in screens: a miniature till ringing up a sale. The till is decorative
