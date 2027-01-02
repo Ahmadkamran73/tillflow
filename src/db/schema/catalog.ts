@@ -13,6 +13,11 @@ import {
 import { z } from "zod";
 import { organisations } from "./tenancy";
 
+// Keep in step with TAX_CATEGORIES in src/lib/money/rates.ts (a unit test compares the two).
+export const TAX_CATEGORY_SQL = sql.raw(
+  "('STANDARD','REDUCED','SECOND_REDUCED','ZERO','LIVESTOCK','CATERING','HAIRDRESSING')",
+);
+
 /** Register tiles and report groups. Starter rows come from the business-type preset. */
 export const categories = pgTable(
   "categories",
@@ -25,6 +30,9 @@ export const categories = pgTable(
     parentId: uuid("parent_id"),
     colour: text("colour"),
     sort: integer("sort").notNull().default(0),
+    /** The VAT of products that follow the category (products.vat_from_category). Null = none set. */
+    taxCategory: text("tax_category"),
+    takeawayTaxCategory: text("takeaway_tax_category"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -40,6 +48,18 @@ export const categories = pgTable(
     index("categories_org_sort_idx").on(t.orgId, t.sort),
     index("categories_org_parent_idx").on(t.orgId, t.parentId),
     check("categories_colour_hex", sql`${t.colour} is null or ${t.colour} ~ '^#[0-9A-Fa-f]{6}$'`),
+    check(
+      "categories_tax_category",
+      sql`${t.taxCategory} is null or ${t.taxCategory} in ${TAX_CATEGORY_SQL}`,
+    ),
+    check(
+      "categories_takeaway_tax_category",
+      sql`${t.takeawayTaxCategory} is null or (${t.taxCategory} is not null and ${t.takeawayTaxCategory} in ${TAX_CATEGORY_SQL})`,
+    ),
+    check(
+      "categories_catering_needs_takeaway",
+      sql`${t.taxCategory} is distinct from 'CATERING' or ${t.takeawayTaxCategory} is not null`,
+    ),
   ],
 );
 

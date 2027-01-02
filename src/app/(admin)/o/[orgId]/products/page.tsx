@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/table";
 import { presets } from "@/config/business-type-presets";
 import { requireRole } from "@/lib/auth";
-import { cleanSearch, listProducts, PAGE_SIZE } from "@/lib/catalog";
+import { cleanSearch, getLocation, getTaxRates, listProducts, PAGE_SIZE } from "@/lib/catalog";
 import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
 import { getOrganisation, listCategories } from "@/lib/org";
+import { rateText } from "@/lib/rate-text";
 
 export const metadata: Metadata = { title: `${t("catalog.products")} · ${t("app.name")}` };
 
@@ -41,9 +42,11 @@ export default async function ProductsPage({
   const page = Math.max(1, Math.min(10_000, Number.parseInt(sp.page ?? "1", 10) || 1));
   const category = sp.category ?? "";
 
-  const [categories, { rows, total }] = await Promise.all([
+  const [categories, { rows, total }, rates, location] = await Promise.all([
     listCategories(orgId),
     listProducts(orgId, { q, categoryId: category, page }),
+    getTaxRates(orgId),
+    getLocation(orgId),
   ]);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -63,6 +66,9 @@ export default async function ProductsPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title font-semibold tracking-tight">{t("catalog.products")}</h1>
         <div className="flex flex-wrap gap-2">
+          <Link href={`/o/${orgId}/products/categories`} className={pill}>
+            {t("categories.manage")}
+          </Link>
           {hasModifiers ? (
             <Link href={`/o/${orgId}/products/modifiers`} className={pill}>
               {t("modifiers.title")}
@@ -140,8 +146,13 @@ export default async function ProductsPage({
           )}
         </div>
       ) : (
-        <div className="surface-panel overflow-x-auto">
-          <Table aria-label={t("catalog.listLabel")}>
+        <div
+          className="surface-panel overflow-x-auto [&>div]:overflow-visible"
+          role="region"
+          tabIndex={0}
+          aria-label={t("catalog.listLabel")}
+        >
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">{t("catalog.col.name")}</TableHead>
@@ -150,6 +161,9 @@ export default async function ProductsPage({
                 </TableHead>
                 <TableHead scope="col" className="text-right">
                   {t("catalog.col.price")}
+                </TableHead>
+                <TableHead scope="col" className="text-right max-md:hidden">
+                  {t("categories.col.vat")}
                 </TableHead>
                 <TableHead scope="col" className="max-md:hidden">
                   {t("catalog.col.barcode")}
@@ -162,7 +176,7 @@ export default async function ProductsPage({
             <TableBody>
               {rows.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell className="font-medium max-md:whitespace-normal">
+                  <TableHead scope="row" className="font-medium max-md:whitespace-normal">
                     <Link
                       href={`/o/${orgId}/products/${p.id}`}
                       className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
@@ -174,7 +188,7 @@ export default async function ProductsPage({
                         {t("catalog.variantsCount", { n: p.variantCount })}
                       </span>
                     ) : null}
-                  </TableCell>
+                  </TableHead>
                   <TableCell className="max-md:hidden">
                     {(p.categoryId && categoryName.get(p.categoryId)) || t("catalog.noCategory")}
                   </TableCell>
@@ -184,6 +198,9 @@ export default async function ProductsPage({
                       : p.minPrice === p.maxPrice
                         ? formatCents(p.minPrice)
                         : `${formatCents(p.minPrice)} – ${formatCents(p.maxPrice!)}`}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums max-md:hidden">
+                    {rateText(rates, p.taxCategory, location?.timezone ?? "Europe/Dublin")}
                   </TableCell>
                   <TableCell className="font-mono max-md:hidden">{p.barcode ?? ""}</TableCell>
                   <TableCell className="text-right font-mono tabular-nums">

@@ -5,9 +5,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { presets } from "@/config/business-type-presets";
 import { requireRole } from "@/lib/auth";
 import { getLocation } from "@/lib/catalog";
+import { AutoRefresh } from "@/components/back-office/auto-refresh";
+import { DashboardRangeFilter } from "@/components/reports/dashboard-range";
 import { DashboardTiles } from "@/components/reports/dashboard-tiles";
 import { localDate } from "@/lib/money";
 import { loadDashboard } from "@/lib/reports/dashboard";
+import { parseDashboardParams } from "@/lib/reports/params";
 import { t } from "@/lib/i18n";
 import { listStock } from "@/lib/inventory";
 import { getOrganisation, listCategories } from "@/lib/org";
@@ -15,7 +18,13 @@ import { getAttention } from "@/lib/sync/attention";
 
 export const metadata: Metadata = { title: `${t("dashboard.title")} · ${t("app.name")}` };
 
-export default async function DashboardPage({ params }: { params: Promise<{ orgId: string }> }) {
+export default async function DashboardPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ orgId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { orgId } = await params;
   await requireRole(["owner", "manager"], orgId); // layouts do not protect the page on their own
   const [org, categories, attention, location] = await Promise.all([
@@ -26,10 +35,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ orgI
   ]);
   if (!org) notFound();
   const tiles = presets[org.businessType].dashboardTiles;
+  const today = localDate(new Date(), location?.timezone ?? "Europe/Dublin");
+  const shown = parseDashboardParams(await searchParams, today);
   const [stock, data] = location
     ? await Promise.all([
         listStock(orgId, location.id, { filter: "all", page: 1 }),
-        loadDashboard(orgId, localDate(new Date(), location.timezone), org.businessType, tiles),
+        loadDashboard(orgId, shown, org.businessType, tiles),
       ])
     : [null, null];
   const lowProducts = stock?.lowProducts ?? 0;
@@ -43,15 +54,25 @@ export default async function DashboardPage({ params }: { params: Promise<{ orgI
         </Link>
       </div>
 
-      {data && location ? (
+      <DashboardRangeFilter
+        path={`/o/${orgId}/dashboard`}
+        range={shown.range}
+        from={shown.from}
+        to={shown.to}
+        today={today}
+        invalid={shown.invalid}
+      />
+
+      {data ? (
         <DashboardTiles
           orgId={orgId}
           tiles={tiles}
           data={data}
-          timeZone={location.timezone}
+          range={shown.range}
           lowProducts={lowProducts}
         />
       ) : null}
+      <AutoRefresh />
 
       {(attention.open > 0 ||
         attention.toReview > 0 ||
@@ -63,7 +84,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ orgI
           </h2>
           {attention.open > 0 && (
             <p>
-              <Link href={`/o/${orgId}/sales/attention`} className="font-medium underline">
+              <Link
+                href={`/o/${orgId}/sales/attention`}
+                className="inline-flex min-h-12 items-center font-medium underline"
+              >
                 {t("sales.attentionLink", { count: attention.open })}
               </Link>
             </p>
@@ -97,9 +121,17 @@ export default async function DashboardPage({ params }: { params: Promise<{ orgI
       )}
 
       <section aria-labelledby="categories" className="surface-panel flex flex-col gap-3 p-5">
-        <h2 id="categories" className="text-heading font-semibold">
-          {t("dashboard.categories")}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="categories" className="text-heading font-semibold">
+            {t("dashboard.categories")}
+          </h2>
+          <Link
+            href={`/o/${orgId}/products/categories`}
+            className="inline-flex min-h-12 items-center text-sm font-medium underline underline-offset-4"
+          >
+            {t("categories.manage")}
+          </Link>
+        </div>
         {categories.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("dashboard.categoriesEmpty")}</p>
         ) : (
@@ -120,8 +152,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ orgI
 
       {data?.quiet ? (
         <div className="surface-panel p-8 text-center">
-          <h2 className="font-display text-heading font-semibold">{t("dashboard.emptyTitle")}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{t("dashboard.emptyBody")}</p>
+          <h2 className="font-display text-heading font-semibold">
+            {t(shown.range === "today" ? "dashboard.emptyTitle" : "dash.topEmpty")}
+          </h2>
+          {shown.range === "today" ? (
+            <p className="text-muted-foreground mt-1 text-sm">{t("dashboard.emptyBody")}</p>
+          ) : null}
         </div>
       ) : null}
     </section>

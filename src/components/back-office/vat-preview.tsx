@@ -1,26 +1,8 @@
 "use client";
 
-import {
-  findRateBp,
-  formatCents,
-  localDate,
-  parseCents,
-  splitVat,
-  type RateRow,
-} from "@/lib/money";
-import type { TaxCategory } from "@/lib/money";
+import { formatCents, parseCents, splitVat, type RateRow } from "@/lib/money";
 import { t } from "@/lib/i18n";
-
-/** Today's rate for a category, or null when the table has none (never a guessed rate). */
-export function rateToday(rates: readonly RateRow[], category: string, timeZone: string) {
-  try {
-    return findRateBp(rates, "IE", category as TaxCategory, localDate(new Date(), timeZone));
-  } catch {
-    return null;
-  }
-}
-
-export const rateLabel = (bp: number) => `${bp / 100}%`;
+import { rateLabel, rateToday } from "@/lib/rate-text";
 
 /** Live "ex VAT / VAT" for a VAT-inclusive price, using the shared money library. */
 export function VatPreview({

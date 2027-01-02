@@ -59,6 +59,41 @@ const tillRow = z.object({
   refund_gross_cents: n,
 });
 
+/** A page waits this long at most for old days to be added up; the background job does the rest. */
+const REFRESH_MS = 4_000;
+
+/**
+ * Brings the shop's summary of these days up to date with every sale that has reached the server,
+ * so a figure is never minutes (or, while the host has put the app to sleep, hours) old. Call it
+ * before reading. Each call to the database does one waiting day; usually there is none.
+ * Failing must not take the page down: the figures are then as the last run left them.
+ */
+export async function refreshReports(
+  orgId: string,
+  range: { from: string; to: string },
+): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const until = Date.now() + REFRESH_MS;
+  for (;;) {
+    const { data, error } = await supabase.rpc("refresh_reports", {
+      p_org: orgId,
+      p_from: range.from,
+      p_to: range.to,
+    });
+    if (error) {
+      // PGRST202: the app can go live minutes before migration 0078 does.
+      if (error.code !== "PGRST202") {
+        await reportError(new Error(`refresh_reports failed: ${error.code}`), {
+          source: "server",
+          route: "refresh-reports",
+        });
+      }
+      return;
+    }
+    if (data !== true || Date.now() > until) return;
+  }
+}
+
 export type LoadedReport = { table: ReportTable; truncated: boolean };
 
 /** Raw rows of one report for the signed-in manager (RLS and the role check apply). */
@@ -124,6 +159,7 @@ export async function loadReport(
   p: ReportParams,
   timeZone: string,
 ): Promise<LoadedReport> {
+  if (REPORT_DEFS[id].source.from === "summary") await refreshReports(orgId, p);
   const rows = await loadRows(orgId, id, p);
   const count = (rows.summary ?? rows.serials ?? rows.covers ?? rows.tills ?? []).length;
   return {

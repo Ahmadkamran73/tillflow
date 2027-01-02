@@ -44,12 +44,12 @@ test("dashboard, report filters, tables, errors and export status as assistive t
   // --- Dashboard: one h1, a named "Today" section, labelled terms with their figures.
   await page.goto(`/o/${orgId}/dashboard`);
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
-  const today = page.getByRole("region", { name: "Today" });
-  await expect(today.getByRole("heading", { level: 2, name: "Today" })).toBeAttached();
+  const today = page.getByRole("region", { name: "Figures" });
+  await expect(today.getByRole("heading", { level: 2, name: "Figures" })).toBeAttached();
   await expect(today.getByRole("term")).toHaveCount(3 + 2); // general store: 3 basics + movers + low stock
   await expect(today.getByRole("definition").first()).toContainText("€");
   // The comparison is words, never colour: it says what last week was.
-  await expect(today).toContainText(/Last \w+day, whole day: €/);
+  await expect(today).toContainText(/\w+day \d+ \w+ \d{4}, whole day: €/);
   await expect(today.getByRole("link", { name: "All reports" })).toBeVisible();
 
   // --- Report filters: a labelled search form with real labels, 48px controls.

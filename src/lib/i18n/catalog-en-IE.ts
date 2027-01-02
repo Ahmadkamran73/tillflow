@@ -34,6 +34,7 @@ export const catalogEnIE = {
   "catalog.field.category": "Category",
   "catalog.field.taxCategory": "VAT rate",
   "catalog.field.takeawayTaxCategory": "VAT rate when taken away",
+  "catalog.field.sameAsCategory": "Same as the category: {rate}",
   "catalog.field.sameAsEatIn": "Same as eat-in",
   "catalog.warn.drinkRate":
     "Alcohol, tobacco and soft drinks are normally 23% VAT. Check this rate.",
@@ -69,6 +70,9 @@ export const catalogEnIE = {
   "catalog.vat.ex": "Ex VAT {amount}",
   "catalog.vat.vat": "VAT {amount} at {rate}",
   "catalog.vat.takeaway": "Take-away: VAT {amount} at {rate}",
+  "catalog.vat.now": "VAT rate: {rate}",
+  "catalog.vat.noCategoryRate":
+    "This category has no VAT rate of its own. Check the rate of this product.",
   "catalog.vat.none": "Enter a price to see the VAT.",
   "catalog.vat.noRate": "No VAT rate found for this category today.",
   "catalog.save": "Save product",
@@ -138,10 +142,11 @@ export const catalogEnIE = {
   "vat.use.STANDARD": "Most goods, alcohol, soft drinks, bottled water",
   "vat.use.REDUCED": "Some fuel, building services and similar",
   "vat.use.SECOND_REDUCED": "Some services and goods at the second reduced rate",
-  "vat.use.ZERO": "Cold take-away food, children clothing and shoes, books",
+  "vat.use.ZERO": "Cold take-away food, children's clothing and shoes in small sizes, books",
   "vat.use.LIVESTOCK": "Livestock",
   "vat.use.CATERING": "Meals, hot take-away food, tea and coffee",
   "vat.use.HAIRDRESSING": "Hairdressing",
+  "vat.categories": "Choose the VAT rate of each category",
   "vat.confirm": "I have checked these VAT rates",
   "vat.confirmed": "Confirmed on {date}.",
   "vat.notConfirmed": "Not confirmed yet.",
@@ -149,7 +154,8 @@ export const catalogEnIE = {
   "vat.error": "We could not save your confirmation. Please try again.",
   "vat.off":
     "Your business is set as not registered for VAT, so no VAT is charged on sales. You can change this in Business details.",
-  "vat.rateNote": "Rates are set by Tillflow from Revenue changes.",
+  "vat.rateNote":
+    "These are the only VAT rates in Ireland, so the percentages cannot be edited. Tillflow updates them when Revenue does. You choose which rate each category and product uses.",
   "modifiers.title": "Modifier groups",
   "modifiers.new": "New group",
   "modifiers.edit": "Edit group",

@@ -74,7 +74,12 @@ export default async function VatRatesPage({
         <FocusMessage message={t("vat.error")} urgent />
       ) : null}
 
-      <div className="surface-panel overflow-x-auto">
+      <div
+        className="surface-panel overflow-x-auto [&>div]:overflow-visible"
+        role="region"
+        tabIndex={0}
+        aria-label={t("settings.vat")}
+      >
         <Table>
           <TableHeader>
             <TableRow>
@@ -88,7 +93,9 @@ export default async function VatRatesPage({
           <TableBody>
             {rows.map((r) => (
               <TableRow key={r.code}>
-                <TableCell className="font-medium">{t(`tax.${r.code}`)}</TableCell>
+                <TableHead scope="row" className="font-medium">
+                  {t(`tax.${r.code}`)}
+                </TableHead>
                 <TableCell className="text-right font-mono tabular-nums">{r.bp / 100}%</TableCell>
                 <TableCell>{t(`vat.use.${r.code}`)}</TableCell>
               </TableRow>
@@ -97,7 +104,13 @@ export default async function VatRatesPage({
         </Table>
       </div>
 
-      <p className="text-muted-foreground text-sm">{t("vat.rateNote")}</p>
+      <p className="text-muted-foreground max-w-prose text-sm">{t("vat.rateNote")}</p>
+      <Link
+        href={`/o/${orgId}/products/categories`}
+        className="inline-flex min-h-12 items-center self-start font-medium underline underline-offset-4"
+      >
+        {t("vat.categories")}
+      </Link>
       <p className="font-medium">
         {confirmedOn ? t("vat.confirmed", { date: confirmedOn }) : t("vat.notConfirmed")}
       </p>

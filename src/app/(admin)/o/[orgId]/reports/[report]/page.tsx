@@ -65,7 +65,16 @@ export default async function ReportPage({
   const range = (r: { from: string; to: string }) =>
     `/o/${orgId}/reports/${report}?${new URLSearchParams(r)}`;
   const quick = presets(today);
-  const quickKeys = ["today", "last7", "last30", "thisMonth", "lastMonth"] as const;
+  const quickKeys = [
+    "today",
+    "yesterday",
+    "thisWeek",
+    "lastWeek",
+    "last7",
+    "last30",
+    "thisMonth",
+    "lastMonth",
+  ] as const;
   const isVat = report === "vat";
   const exportFlag = Array.isArray(raw.export) ? raw.export[0] : raw.export;
   const current = (r: { from: string; to: string }) => r.from === p.from && r.to === p.to;
@@ -85,6 +94,7 @@ export default async function ReportPage({
       </div>
 
       <form
+        key={`${p.from}|${p.to}`} // a quick range is a client navigation: show its dates
         method="get"
         role="search"
         aria-label={t("reports.filter.label")}

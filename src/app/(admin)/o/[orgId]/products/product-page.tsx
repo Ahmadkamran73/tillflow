@@ -19,7 +19,12 @@ export async function loadProductFormContext(orgId: string) {
   return {
     businessType: org.businessType,
     timeZone: location.timezone,
-    categories: categories.map((c) => ({ id: c.id, name: c.name })),
+    categories: categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      taxCategory: c.taxCategory,
+      takeawayTaxCategory: c.takeawayTaxCategory,
+    })),
     groups: groups.map((g) => ({ id: g.id, name: g.name })),
     rates,
   };

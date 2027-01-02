@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { CheckField, SelectField, TextField } from "@/components/back-office/form-bits";
-import { rateLabel, rateToday, VatPreview } from "@/components/back-office/vat-preview";
+import { VatPreview } from "@/components/back-office/vat-preview";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { allergens, presets, type BusinessType } from "@/config/business-type-presets";
@@ -20,13 +20,20 @@ import {
 } from "@/lib/catalog-schema";
 import { t } from "@/lib/i18n";
 import { TAX_CATEGORIES, type RateRow } from "@/lib/money";
+import { rateToday, taxLabel as labelOf, vatText } from "@/lib/rate-text";
+import { recommendedVat } from "@/lib/category-vat";
 
 type Props = {
   orgId: string;
   businessType: BusinessType;
   initial: RawProduct;
   isNew: boolean;
-  categories: { id: string; name: string }[];
+  categories: {
+    id: string;
+    name: string;
+    taxCategory: string | null;
+    takeawayTaxCategory: string | null;
+  }[];
   groups: { id: string; name: string }[];
   rates: RateRow[];
   timeZone: string;
@@ -174,22 +181,38 @@ export function ProductForm({
     setRaw((r) => ({ ...r, variants: rebuild(nextSizes, nextColours, r.variants) }));
   };
 
-  const taxLabel = (code: string) => {
-    const bp = rateToday(rates, code, timeZone);
-    return `${t(`tax.${code}` as "tax.STANDARD")}${bp === null ? "" : ` (${rateLabel(bp)})`}`;
+  const taxLabel = (code: string) => labelOf(code, rateToday(rates, code, timeZone));
+  const categoryVat = (id: string) => {
+    const c = categories.find((x) => x.id === id);
+    return c?.taxCategory ? { tax: c.taxCategory, takeaway: c.takeawayTaxCategory ?? "" } : null;
   };
+  // Takes the category's VAT along while the product follows it; its own rate is never replaced.
+  const follow = (r: RawProduct): RawProduct => {
+    const vat = r.vatFromCategory ? categoryVat(r.categoryId) : null;
+    return vat ? { ...r, taxCategory: vat.tax, takeawayTaxCategory: vat.takeaway } : r;
+  };
+  const chosenVat = categoryVat(raw.categoryId);
+  const following = raw.vatFromCategory && chosenVat !== null;
   const takeawayShown = showsTakeaway(businessType, raw.taxCategory);
   const stockShown = isNew && raw.trackStock;
   const single = raw.variants[0];
   // Warning only (the manager decides): age-restricted goods and Drinks/Tobacco categories are 23%.
   const categoryName = categories.find((c) => c.id === raw.categoryId)?.name ?? "";
+  const { hint } = recommendedVat(businessType, categoryName);
   const rateWarning =
     raw.taxCategory !== "STANDARD" &&
     (raw.ageRestricted || ["drinks", "tobacco"].includes(categoryName.trim().toLowerCase()));
 
   return (
     <form
-      action={formAction}
+      // Not `<form action>`: React resets such a form after a refused save, and the lists would then
+      // show something else than what is going to be saved.
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pending) return;
+        const data = new FormData(e.currentTarget);
+        startTransition(() => formAction(data));
+      }}
       noValidate
       aria-busy={pending}
       onKeyDown={(e) => {
@@ -227,7 +250,7 @@ export function ProductForm({
           id="categoryId"
           label={t("catalog.field.category")}
           value={raw.categoryId}
-          onChange={(v) => set("categoryId", v)}
+          onChange={(v) => setRaw((r) => follow({ ...r, categoryId: v }))}
           errors={errors.categoryId}
         >
           <option value="">{t("catalog.noCategory")}</option>
@@ -247,17 +270,31 @@ export function ProductForm({
           <SelectField
             id="taxCategory"
             label={t("catalog.field.taxCategory")}
-            value={raw.taxCategory}
-            onChange={(v) => set("taxCategory", v)}
+            value={following ? "CATEGORY" : raw.taxCategory}
+            onChange={(v) =>
+              setRaw((r) =>
+                v === "CATEGORY"
+                  ? follow({ ...r, vatFromCategory: true })
+                  : { ...r, vatFromCategory: false, taxCategory: v },
+              )
+            }
             errors={errors.taxCategory}
+            noteId="vat-note"
           >
+            {chosenVat ? (
+              <option value="CATEGORY">
+                {t("catalog.field.sameAsCategory", {
+                  rate: vatText(rates, chosenVat.tax, chosenVat.takeaway, timeZone),
+                })}
+              </option>
+            ) : null}
             {TAX_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {taxLabel(c)}
               </option>
             ))}
           </SelectField>
-          {takeawayShown ? (
+          {takeawayShown && !following ? (
             <SelectField
               id="takeawayTaxCategory"
               label={t("catalog.field.takeawayTaxCategory")}
@@ -273,6 +310,22 @@ export function ProductForm({
               ))}
             </SelectField>
           ) : null}
+        </div>
+
+        {/* The category decides the rate, so choosing one says what the rate now is. */}
+        <div id="vat-note" aria-live="polite" className="flex flex-col gap-2 text-sm">
+          <p className="sr-only">
+            {t("catalog.vat.now", {
+              rate: vatText(
+                rates,
+                raw.taxCategory,
+                takeawayShown ? raw.takeawayTaxCategory : null,
+                timeZone,
+              ),
+            })}
+          </p>
+          {raw.categoryId && !chosenVat ? <p>{t("catalog.vat.noCategoryRate")}</p> : null}
+          {hint ? <p className="text-muted-foreground">{t(`categories.hint.${hint}`)}</p> : null}
         </div>
 
         {rateWarning ? (

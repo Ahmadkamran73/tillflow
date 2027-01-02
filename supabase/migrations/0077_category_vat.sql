@@ -1,0 +1,6 @@
+ALTER TABLE "categories" ADD COLUMN "tax_category" text;--> statement-breakpoint
+ALTER TABLE "categories" ADD COLUMN "takeaway_tax_category" text;--> statement-breakpoint
+ALTER TABLE "products" ADD COLUMN "vat_from_category" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_tax_category" CHECK ("categories"."tax_category" is null or "categories"."tax_category" in ('STANDARD','REDUCED','SECOND_REDUCED','ZERO','LIVESTOCK','CATERING','HAIRDRESSING'));--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_takeaway_tax_category" CHECK ("categories"."takeaway_tax_category" is null or ("categories"."tax_category" is not null and "categories"."takeaway_tax_category" in ('STANDARD','REDUCED','SECOND_REDUCED','ZERO','LIVESTOCK','CATERING','HAIRDRESSING')));--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_catering_needs_takeaway" CHECK ("categories"."tax_category" is distinct from 'CATERING' or "categories"."takeaway_tax_category" is not null);

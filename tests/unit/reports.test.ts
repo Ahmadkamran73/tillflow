@@ -2,7 +2,14 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { toCsv, toXlsx } from "@/lib/export/tabular";
-import { addDays, parseReportParams, presets, reportParams } from "@/lib/reports/params";
+import {
+  addDays,
+  comparedWith,
+  parseDashboardParams,
+  parseReportParams,
+  presets,
+  reportParams,
+} from "@/lib/reports/params";
 import { buildTable, reportsFor, REPORTS, type SummaryRow } from "@/lib/reports/registry";
 
 const row = (over: Partial<SummaryRow>): SummaryRow => ({
@@ -65,6 +72,53 @@ describe("report parameters", () => {
     expect(presets("2028-02-10").vatPeriod).toEqual({ from: "2028-01-01", to: "2028-02-29" });
     expect(presets("2026-10-14").lastMonth).toEqual({ from: "2026-09-01", to: "2026-09-30" });
     expect(presets("2026-01-14").lastMonth).toEqual({ from: "2025-12-01", to: "2025-12-31" });
+  });
+
+  it("weeks start on Monday, also on a Sunday and across a year", () => {
+    expect(presets("2026-10-14").thisWeek).toEqual({ from: "2026-10-12", to: "2026-10-14" });
+    expect(presets("2026-10-18").thisWeek).toEqual({ from: "2026-10-12", to: "2026-10-18" });
+    expect(presets("2026-10-19").thisWeek).toEqual({ from: "2026-10-19", to: "2026-10-19" });
+    expect(presets("2027-01-02").thisWeek).toEqual({ from: "2026-12-28", to: "2027-01-02" });
+    expect(presets("2026-10-14").lastWeek).toEqual({ from: "2026-10-05", to: "2026-10-11" });
+    expect(presets("2026-03-01").yesterday).toEqual({ from: "2026-02-28", to: "2026-02-28" });
+  });
+
+  it("reads the dashboard's range from the URL, today by default", () => {
+    const today = "2026-10-14";
+    const t = { from: today, to: today };
+    expect(parseDashboardParams({}, today)).toEqual({ range: "today", ...t, invalid: false });
+    expect(parseDashboardParams({ range: "yesterday" }, today)).toMatchObject({
+      range: "yesterday",
+      from: "2026-10-13",
+    });
+    expect(parseDashboardParams({ range: "constructor" }, today).range).toBe("today");
+    expect(parseDashboardParams({ from: "2026-10-01", to: "2026-10-03" }, today)).toEqual({
+      range: null,
+      from: "2026-10-01",
+      to: "2026-10-03",
+      invalid: false,
+    });
+    // Two dates that are a quick range light that one up.
+    expect(parseDashboardParams({ from: "2026-10-01", to: today }, today).range).toBe("thisMonth");
+    for (const bad of [
+      { from: "2026-10-05", to: "2026-10-01" },
+      { from: "x", to: today },
+      { to: today },
+    ])
+      expect(parseDashboardParams(bad, today)).toEqual({ range: "today", ...t, invalid: true });
+  });
+
+  it("compares a day with the same weekday, a longer range with as many days before", () => {
+    expect(comparedWith("2026-10-14", "2026-10-14")).toEqual({
+      from: "2026-10-07",
+      to: "2026-10-07",
+      days: 1,
+    });
+    expect(comparedWith("2026-10-12", "2026-10-14")).toEqual({
+      from: "2026-10-09",
+      to: "2026-10-11",
+      days: 3,
+    });
   });
 });
 

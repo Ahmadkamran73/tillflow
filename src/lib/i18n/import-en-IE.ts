@@ -52,7 +52,7 @@ export const importEnIE = {
   "import.check.update": "{count} existing products will be updated.",
   "import.check.skip": "{count} already exist and will be left alone.",
   "import.check.vat":
-    "{count} rows have no VAT rate, so they will use the standard rate for your type of business. Check these.",
+    "{count} rows have no VAT rate. New products take the rate of their category, or the usual rate for your type of business if the category has none. Products you already have keep theirs, unless they follow a category. Check these.",
   "import.check.none": "No rows can be imported yet. Fix the problems or change the columns.",
   "import.check.errorsTitle": "Rows with problems",
   "import.check.errorsMore": "Showing the first 100 of {count} rows.",

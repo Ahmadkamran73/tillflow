@@ -1,4 +1,5 @@
 import { catalogEnIE } from "./catalog-en-IE";
+import { categoriesEnIE } from "./categories-en-IE";
 import { customersEnIE } from "./customers-en-IE";
 import { importEnIE } from "./import-en-IE";
 import { reportsEnIE } from "./reports-en-IE";
@@ -51,7 +52,7 @@ export const enIE = {
   "dashboard.title": "Dashboard",
   "dashboard.emptyTitle": "No sales yet",
   "dashboard.emptyBody":
-    "Today's sales, takings and VAT will appear here once your first register is set up.",
+    "Today's sales, takings and VAT appear here as soon as a till sends its first sale.",
 
   "dashboard.sales": "Sales today",
   "dashboard.transactions": "Transactions",
@@ -216,6 +217,7 @@ export const enIE = {
   ...logoEnIE,
   ...detailsEnIE,
   ...refundsEnIE,
+  ...categoriesEnIE,
   ...customersEnIE,
   ...suppliersEnIE,
   ...privacyEnIE,
