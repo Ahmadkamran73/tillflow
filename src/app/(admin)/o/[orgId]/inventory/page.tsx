@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangleIcon } from "lucide-react";
 import { InstantSearch } from "@/components/back-office/instant-search";
-import { Button } from "@/components/ui/button";
+import { FocusMessage } from "@/components/back-office/focus-message";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -20,7 +21,7 @@ import { formatCents } from "@/lib/money";
 
 export const metadata: Metadata = { title: `${t("inventory.title")} · ${t("app.name")}` };
 
-type Search = { q?: string; filter?: string; page?: string };
+type Search = { q?: string; filter?: string; page?: string; added?: string };
 
 const pill = "border-border flex h-12 items-center rounded-full border px-5 text-sm font-medium";
 
@@ -57,13 +58,25 @@ export default async function InventoryPage({
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title font-semibold tracking-tight">{t("inventory.title")}</h1>
-        <Link
-          href={`/o/${orgId}/products/import?type=stock`}
-          className="border-border inline-flex h-12 items-center rounded-full border px-5 text-sm font-medium"
-        >
-          {t("import.link.stock")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/o/${orgId}/products/import?type=stock`} className={pill}>
+            {t("import.link.stock")}
+          </Link>
+          <Link
+            href={`/o/${orgId}/products/new?from=inventory`}
+            className={buttonVariants({ size: "touch" })}
+          >
+            {t("inventory.add")}
+          </Link>
+        </div>
       </div>
+      {sp.added ? (
+        <FocusMessage
+          message={t("inventory.productAdded")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
+      ) : null}
       <p className="text-muted-foreground max-w-3xl text-sm">{t("inventory.intro")}</p>
 
       <div className="surface-panel flex flex-col gap-1 p-5">
@@ -140,7 +153,7 @@ export default async function InventoryPage({
                 <TableHead scope="col" className="text-right">
                   {t("inventory.col.onHand")}
                 </TableHead>
-                <TableHead scope="col" className="text-right">
+                <TableHead scope="col" className="text-right max-md:hidden">
                   {t("inventory.col.threshold")}
                 </TableHead>
                 <TableHead scope="col" className="text-right max-md:hidden">
@@ -150,6 +163,7 @@ export default async function InventoryPage({
                   {t("inventory.col.value")}
                 </TableHead>
                 <TableHead scope="col">{t("inventory.col.status")}</TableHead>
+                <TableHead scope="col">{t("inventory.col.action")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -178,7 +192,7 @@ export default async function InventoryPage({
                       </span>
                     </TableHead>
                     <TableCell className="text-right font-mono tabular-nums">{r.onHand}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right font-mono tabular-nums max-md:hidden">
                       {r.threshold ?? t("inventory.noThreshold")}
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums max-md:hidden">
@@ -197,6 +211,15 @@ export default async function InventoryPage({
                         ) : null}
                         {t(`inventory.status.${bad ? "negative" : r.status}`)}
                       </span>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/o/${orgId}/inventory/${r.variantId}`}
+                        aria-label={t("inventory.changeFor", { name: r.name })}
+                        className={buttonVariants({ variant: "outline", size: "touch" })}
+                      >
+                        {t("inventory.change")}
+                      </Link>
                     </TableCell>
                   </TableRow>
                 );

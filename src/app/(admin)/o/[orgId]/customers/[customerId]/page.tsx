@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ContactForm } from "@/components/back-office/contact-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -10,11 +11,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
-import { anonymiseCustomerAction, setConsentAction } from "@/lib/customer-actions";
+import {
+  anonymiseCustomerAction,
+  saveCustomerAction,
+  setConsentAction,
+} from "@/lib/customer-actions";
 import { customerPurchases, getCustomer } from "@/lib/customers";
 import { t } from "@/lib/i18n";
 import { formatCents } from "@/lib/money";
-import { CustomerForm } from "../customer-form";
 import { FocusMessage } from "./focus-message";
 
 export const metadata: Metadata = { title: `${t("customers.edit.title")} · ${t("app.name")}` };
@@ -59,9 +63,10 @@ export default async function CustomerPage({
 
       {gone ? null : (
         <>
-          <CustomerForm
-            orgId={orgId}
-            customerId={customerId}
+          <ContactForm
+            kind="customer"
+            action={saveCustomerAction}
+            ids={{ orgId, customerId }}
             initial={{
               name: customer.name,
               email: customer.email ?? "",

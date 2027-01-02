@@ -35,7 +35,7 @@ test("inventory: receive, damage, count, alert level, negative stock and valuati
 
   await page.goto(`/o/${orgId}/inventory`);
   await expect(page.getByTestId("stock-value")).toHaveText("€5.00");
-  await page.getByRole("link", { name: /Milk/ }).click();
+  await page.getByRole("link", { name: /^Milk/ }).click();
   await hydrated(page);
   await expect(page.getByTestId("on-hand")).toHaveText("5");
 
@@ -81,7 +81,7 @@ test("inventory: receive, damage, count, alert level, negative stock and valuati
   await expect(page.getByRole("row", { name: /Milk/ })).toBeVisible();
 
   // Selling past zero is allowed: stock below zero is highlighted and left out of the value.
-  await page.getByRole("row", { name: /Milk/ }).getByRole("link").click();
+  await page.getByRole("link", { name: /^Milk/ }).click();
   await expect(page).toHaveURL(/\/inventory\/[0-9a-f-]{36}$/);
   await hydrated(page);
   await record(page, "Other correction", "-10", "Sold before the delivery was entered");

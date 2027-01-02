@@ -94,6 +94,7 @@ test("onboarding steps, then the back office in light and dark", async ({ page }
     "customers",
     "customers/new",
     "suppliers",
+    "suppliers/new",
     "staff",
     "staff/new",
     "sales",

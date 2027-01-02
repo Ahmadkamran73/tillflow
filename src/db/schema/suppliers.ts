@@ -12,7 +12,7 @@ import {
 import { organisations } from "./tenancy";
 
 /**
- * A shop's supplier. v1 is a directory: written only by the supplier import (and later screens)
+ * A shop's supplier. v1 is a directory: written only by the supplier import and screens
  * through SECURITY DEFINER functions; clients (managers and owners) can only read. "Delete" is
  * archive: the row stays, so nothing that points at it can break.
  */

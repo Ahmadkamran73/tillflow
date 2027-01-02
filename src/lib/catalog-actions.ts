@@ -85,7 +85,11 @@ export async function saveProductAction(_prev: FormState, formData: FormData): P
       ? { error: t("catalog.err.barcodeDup") }
       : { error: t("catalog.error") };
   }
-  redirect(`/o/${orgId.data}/products?saved=1`);
+  redirect(
+    formData.get("returnTo") === "inventory"
+      ? `/o/${orgId.data}/inventory?added=1`
+      : `/o/${orgId.data}/products?saved=1`,
+  );
 }
 
 export async function archiveProductAction(formData: FormData): Promise<void> {
