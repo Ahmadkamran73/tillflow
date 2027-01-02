@@ -21,6 +21,7 @@ import { LinkPending } from "@/components/back-office/link-pending";
 import { useState } from "react";
 import { cn } from "cn";
 import { ThemeMenuItems } from "@/components/theme-menu-items";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -105,12 +106,7 @@ function Brand({ collapsible }: { collapsible?: boolean }) {
   return (
     <div className="flex flex-col gap-4 px-3">
       <span className="text-sidebar-foreground font-display flex items-center gap-2.5 text-xl font-semibold tracking-tight">
-        <span
-          aria-hidden
-          className="bg-ember text-ember-foreground grid size-8 shrink-0 place-items-center rounded-full text-base font-bold"
-        >
-          T
-        </span>
+        <BrandMark onDark className="h-7" />
         <span className={cn(collapsible && "md:sr-only lg:not-sr-only")}>{t("app.name")}</span>
       </span>
       <span aria-hidden className="bg-sidebar-border block h-px" />

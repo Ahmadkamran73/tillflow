@@ -1,5 +1,18 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import {
+  Defs,
+  Document,
+  LinearGradient,
+  Page,
+  Path,
+  Stop,
+  StyleSheet,
+  Svg,
+  Text,
+  View,
+  renderToBuffer,
+} from "@react-pdf/renderer";
+import { MARK } from "@/components/brand/mark-paths";
 import { PdfHeader } from "@/lib/export/pdf-frame";
 import { formatCents } from "@/lib/money";
 import type { BillingConfig } from "./config";
@@ -66,25 +79,6 @@ const TEXT = {
 const s = StyleSheet.create({
   page: { padding: 40, fontSize: 10, fontFamily: "Helvetica", color: "#111111" },
   logoRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
-  mark: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
-    backgroundColor: "#121211",
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-  },
-  markT: { color: "#eceae4", fontSize: 16, fontFamily: "Helvetica-Bold", marginTop: 1 },
-  markDot: {
-    position: "absolute",
-    right: 4,
-    bottom: 4,
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: "#E5561C",
-  },
   product: { fontSize: 18, fontFamily: "Helvetica-Bold", marginLeft: 8 },
   brand: { fontSize: 11, fontFamily: "Helvetica-Bold" },
   small: { fontSize: 9, color: "#444444", marginTop: 2 },
@@ -118,6 +112,31 @@ const s = StyleSheet.create({
   foot: { position: "absolute", bottom: 24, left: 40, right: 40, fontSize: 8, color: "#666666" },
 });
 
+const gradients = [
+  { id: "leaf", line: MARK.leafLine, stops: MARK.leafStops },
+  { id: "fold", line: MARK.foldLine, stops: MARK.foldStops },
+] as const;
+
+/** The Tillflow logo, as vector shapes so it prints sharp. */
+function Mark() {
+  return (
+    <Svg viewBox={MARK.viewBox} style={{ width: 37.5, height: 28 }}>
+      <Defs>
+        {gradients.map((g) => (
+          <LinearGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" {...g.line}>
+            {g.stops.map(([offset, colour]) => (
+              <Stop key={offset} offset={offset} stopColor={colour} />
+            ))}
+          </LinearGradient>
+        ))}
+      </Defs>
+      <Path fill={MARK.navy} d={MARK.bar} />
+      <Path fill="url('#fold')" d={MARK.fold} />
+      <Path fill="url('#leaf')" d={MARK.leaf} />
+    </Svg>
+  );
+}
+
 function InvoicePdf({ inv, config }: { inv: InvoiceView; config: BillingConfig }) {
   const lastDay = addDays(inv.periodEnd, -1);
   return (
@@ -132,10 +151,7 @@ function InvoicePdf({ inv, config }: { inv: InvoiceView; config: BillingConfig }
           ]}
         >
           <View style={s.logoRow}>
-            <View style={s.mark}>
-              <Text style={s.markT}>T</Text>
-              <View style={s.markDot} />
-            </View>
+            <Mark />
             <Text style={s.product}>{TEXT.product}</Text>
           </View>
           <Text style={s.brand}>{inv.supplierName}</Text>
