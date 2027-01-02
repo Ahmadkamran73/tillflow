@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { FocusMessage } from "@/components/back-office/focus-message";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -24,7 +25,7 @@ export default async function SuppliersPage({
   searchParams,
 }: {
   params: Promise<{ orgId: string }>;
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; removed?: string }>;
 }) {
   const { orgId } = await params;
   await requireRole(["owner", "manager"], orgId);
@@ -45,10 +46,22 @@ export default async function SuppliersPage({
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-title font-semibold tracking-tight">{t("suppliers.title")}</h1>
-        <Link href={`/o/${orgId}/products/import?type=suppliers`} className={pill}>
-          {t("import.link.suppliers")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/o/${orgId}/products/import?type=suppliers`} className={pill}>
+            {t("import.link.suppliers")}
+          </Link>
+          <Link href={`/o/${orgId}/suppliers/new`} className={buttonVariants({ size: "touch" })}>
+            {t("suppliers.add")}
+          </Link>
+        </div>
       </div>
+      {sp.removed ? (
+        <FocusMessage
+          message={t("suppliers.removed")}
+          urgent={false}
+          className="rounded-lg border p-3"
+        />
+      ) : null}
       <p className="text-muted-foreground max-w-3xl text-sm">{t("suppliers.intro")}</p>
 
       <form method="get" role="search" className="flex flex-wrap items-end gap-3">
@@ -100,7 +113,12 @@ export default async function SuppliersPage({
               {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableHead scope="row" className="font-medium">
-                    {r.name}
+                    <Link
+                      href={`/o/${orgId}/suppliers/${r.id}`}
+                      className="inline-flex min-h-12 items-center underline-offset-4 hover:underline"
+                    >
+                      {r.name}
+                    </Link>
                   </TableHead>
                   <TableCell>
                     {[r.email, r.phone].filter(Boolean).join(" · ") || t("suppliers.notGiven")}

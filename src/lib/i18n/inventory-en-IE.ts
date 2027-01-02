@@ -2,7 +2,7 @@
 export const inventoryEnIE = {
   "inventory.title": "Inventory",
   "inventory.intro":
-    "Stock on hand comes from the stock ledger: every sale, refund and adjustment is a line there. Negative stock is allowed when the till sold before a delivery was recorded; it is shown here so you can fix it.",
+    "Stock on hand comes from the stock ledger: every sale, refund and adjustment is a line there. Press Change stock to record a delivery, a loss or a count. Negative stock is allowed when the till sold before a delivery was recorded; it is shown here so you can fix it.",
   "inventory.valueLabel": "Stock value at cost",
   "inventory.valueNote": "Positive stock with a cost price only.",
   "inventory.unvalued": "{n} item(s) with stock have no cost price and are not valued.",
@@ -15,7 +15,12 @@ export const inventoryEnIE = {
   "inventory.filter.out": "Out of stock",
   "inventory.filter.negative": "Below zero",
   "inventory.empty": "Nothing to show",
-  "inventory.emptyBody": "Only products that track stock appear here.",
+  "inventory.emptyBody":
+    "Only products that track stock appear here. Press Add product to add one with its opening stock.",
+  "inventory.add": "Add product",
+  "inventory.productAdded": "Product saved. If it tracks stock, you can find it in this list.",
+  "inventory.change": "Change stock",
+  "inventory.changeFor": "Change stock of {name}",
   "inventory.listLabel": "Stock on hand",
   "inventory.col.item": "Item",
   "inventory.col.onHand": "On hand",
@@ -23,6 +28,7 @@ export const inventoryEnIE = {
   "inventory.col.cost": "Cost",
   "inventory.col.value": "Value",
   "inventory.col.status": "Status",
+  "inventory.col.action": "Actions",
   "inventory.costAndValue": "Cost {cost} · Value {value}",
   "inventory.noCost": "No cost",
   "inventory.noThreshold": "None",

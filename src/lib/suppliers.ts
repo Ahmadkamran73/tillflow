@@ -16,6 +16,23 @@ const row = z.object({
   created_at: z.string(),
 });
 
+const full = row.extend({ address: z.string().nullable(), notes: z.string().nullable() });
+
+/** One supplier, or null when it is unknown, removed or not this shop's. */
+export async function getSupplier(orgId: string, id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("suppliers")
+    .select("id, name, email, phone, vat_number, created_at, address, notes")
+    .eq("org_id", orgId)
+    .eq("id", id)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the supplier");
+  return data ? full.parse(data) : null;
+}
+
 /** One page of suppliers A-Z (archived ones are left out). Managers and owners only (RLS). */
 export async function listSuppliers(orgId: string, q: string, page: number) {
   const supabase = await createSupabaseServerClient();

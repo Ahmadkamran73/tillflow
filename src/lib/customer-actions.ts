@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient, requireRole } from "@/lib/auth";
 import type { FormState } from "@/lib/auth/schemas";
-import { customerFields, toDbCustomer } from "@/lib/customer-schema";
+import { readContactForm } from "@/lib/contact-form";
+import { toDbCustomer } from "@/lib/customer-schema";
 import { t } from "@/lib/i18n";
 import { logger } from "@/lib/logger";
 import { v7 as uuidv7 } from "uuid";
@@ -23,24 +24,8 @@ export async function saveCustomerAction(_prev: FormState, formData: FormData): 
     customerId: str(formData, "customerId") || undefined,
   });
   if (!key.success) return { error: t("customers.err.generic") };
-  const parsed = customerFields.safeParse({
-    name: str(formData, "name"),
-    email: str(formData, "email"),
-    phone: str(formData, "phone"),
-    vatNumber: str(formData, "vatNumber"),
-    address: str(formData, "address"),
-    notes: str(formData, "notes"),
-  });
-  if (!parsed.success) {
-    const bad = (k: string) => parsed.error.issues.some((i) => i.path[0] === k);
-    const fieldErrors: Record<string, string[]> = {};
-    if (bad("name")) fieldErrors.name = [t("customers.err.name")];
-    if (bad("email")) fieldErrors.email = [t("customers.err.email")];
-    if (bad("vatNumber")) fieldErrors.vatNumber = [t("customers.err.vat")];
-    for (const k of ["phone", "address", "notes"])
-      if (bad(k)) fieldErrors[k] = [t("customers.err.long")];
-    return { fieldErrors };
-  }
+  const parsed = readContactForm(formData);
+  if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
   await requireRole(["owner", "manager"], key.data.orgId);
 
   const id = key.data.customerId ?? uuidv7();

@@ -30,6 +30,8 @@ type Props = {
   groups: { id: string; name: string }[];
   rates: RateRow[];
   timeZone: string;
+  /** Opened from Inventory: saving and Cancel go back there. */
+  returnTo?: "inventory";
 };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -132,6 +134,7 @@ export function ProductForm({
   groups,
   rates,
   timeZone,
+  returnTo,
 }: Props) {
   const fields = new Set<string>(presets[businessType].productFields);
   const matrix = fields.has("variantMatrix");
@@ -199,6 +202,7 @@ export function ProductForm({
     >
       <input type="hidden" name="orgId" value={orgId} />
       <input type="hidden" name="payload" value={JSON.stringify(raw)} />
+      {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
 
       {state.error || errors.form ? (
         <p ref={errorRef} tabIndex={-1} role="alert" className="text-destructive text-sm">
@@ -666,7 +670,7 @@ export function ProductForm({
           {pending ? t("catalog.saving") : t("catalog.save")}
         </Button>
         <Link
-          href={`/o/${orgId}/products`}
+          href={`/o/${orgId}/${returnTo ?? "products"}`}
           className="min-h-12 px-3 py-3 text-sm underline underline-offset-4"
         >
           {t("onboarding.back")}
